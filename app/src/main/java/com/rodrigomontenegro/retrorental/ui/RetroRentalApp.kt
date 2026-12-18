@@ -49,6 +49,7 @@ fun RetroRentalApp(viewModel: RetroRentalViewModel = viewModel()) {
                 onRent = viewModel::rentGame,
                 onPlay = viewModel::playGame,
                 onReturn = viewModel::returnGame,
+                onSetReplayEnabled = viewModel::setReplayEnabled,
                 onRescan = viewModel::rescanLibrary,
                 onStartStoreVisit = viewModel::startStoreVisit,
                 onUpdateSettings = viewModel::updateRentalSettings,
