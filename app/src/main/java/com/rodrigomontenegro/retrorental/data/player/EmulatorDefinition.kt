@@ -1,5 +1,7 @@
 package com.rodrigomontenegro.retrorental.data.player
 
+import com.rodrigomontenegro.retrorental.domain.InitialPlatforms
+
 enum class LaunchStrategy {
     ViewContentUri,
     OpenApplication,
@@ -34,9 +36,14 @@ data class InstalledAppInfo(
 )
 
 object KnownEmulators {
-    private val retroArchPlatforms = setOf(
-        "nes", "snes", "megadrive", "gb", "gbc", "gba", "n64", "psx",
-    )
+    private val retroArchPlatforms = InitialPlatforms.all
+        .mapTo(mutableSetOf()) { it.id }
+        .minus(
+            setOf(
+                "3ds", "gamecube", "wii", "wiiu", "switch",
+                "ps2", "psvita", "ps3", "xbox", "xbox360",
+            ),
+        )
 
     val all = listOf(
         EmulatorDefinition(

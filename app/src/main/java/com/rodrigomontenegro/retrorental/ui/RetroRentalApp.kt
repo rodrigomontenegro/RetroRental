@@ -36,6 +36,10 @@ fun RetroRentalApp(viewModel: RetroRentalViewModel = viewModel()) {
                 pendingConflicts = state.pendingConflicts,
                 selectedPlatformIds = state.selectedPlatformIds,
                 folderUris = state.folderUris,
+                installedEmulators = state.installedEmulators,
+                launchableApps = state.launchableApps,
+                selectedPlayerIds = state.selectedPlayerIds,
+                launchMessage = state.launchMessage,
                 message = state.storeMessage,
                 onRent = viewModel::rentGame,
                 onPlay = viewModel::playGame,
@@ -47,6 +51,8 @@ fun RetroRentalApp(viewModel: RetroRentalViewModel = viewModel()) {
                 onTogglePlatform = viewModel::togglePlatform,
                 onFolderSelected = viewModel::addFolder,
                 onRemoveFolder = viewModel::removeFolder,
+                onSelectPlayer = viewModel::selectPlayer,
+                onTestPlayer = viewModel::testPlayer,
             )
         } else {
             AnimatedContent(
