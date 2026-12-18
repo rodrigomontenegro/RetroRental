@@ -84,6 +84,7 @@ fun OnboardingScreen(
     onRescan: () -> Unit,
     onBack: () -> Unit,
     onNext: () -> Unit,
+    onFinish: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -137,7 +138,7 @@ fun OnboardingScreen(
                     onTestPlayer = onTestPlayer,
                 )
                 OnboardingPage.RentalRules -> RentalRulesPage()
-                OnboardingPage.Ready -> ReadyPage(scanSummary, pendingConflicts.size)
+                OnboardingPage.Ready -> ReadyPage(scanSummary, pendingConflicts.size, onFinish)
             }
         }
 
@@ -704,6 +705,7 @@ private fun RentalRulesPage() {
 private fun ReadyPage(
     scanSummary: LibraryScanSummary,
     pendingConflictCount: Int,
+    onFinish: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Text(
@@ -726,6 +728,9 @@ private fun ReadyPage(
         NoticeCard("La selección será reproducible y priorizará juegos nunca ofrecidos.")
         NoticeCard("Las variantes agrupadas ocuparán un solo lugar en la tienda.")
         NoticeCard("El scraping se hará sólo para candidatos y juegos visibles.")
+        Button(onClick = onFinish, modifier = Modifier.fillMaxWidth()) {
+            Text("Entrar a la tienda")
+        }
     }
 }
 
