@@ -8,9 +8,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -20,6 +22,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +35,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rodrigomontenegro.retrorental.data.library.LibraryScanSummary
+import com.rodrigomontenegro.retrorental.data.player.EmulatorDefinition
+import com.rodrigomontenegro.retrorental.data.player.InstalledAppInfo
 import com.rodrigomontenegro.retrorental.domain.InitialPlatforms
 import com.rodrigomontenegro.retrorental.domain.RomConflict
 import com.rodrigomontenegro.retrorental.domain.RomConflictType
@@ -45,15 +50,22 @@ fun LibraryManagement(
     pendingConflicts: List<RomConflict>,
     selectedPlatformIds: Set<String>,
     folderUris: Map<String, Set<String>>,
+    installedEmulators: List<EmulatorDefinition>,
+    launchableApps: List<InstalledAppInfo>,
+    selectedPlayerIds: Map<String, String>,
+    launchMessage: String?,
     onRescan: () -> Unit,
     onTogglePlatform: (String) -> Unit,
     onFolderSelected: (String, Uri) -> Unit,
     onRemoveFolder: (String, String) -> Unit,
+    onSelectPlayer: (String, String) -> Unit,
+    onTestPlayer: (String) -> Unit,
     onResolve: (String, RomResolution) -> Unit,
 ) {
     var managePlatforms by rememberSaveable { mutableStateOf(false) }
     var platformQuery by rememberSaveable { mutableStateOf("") }
     var pendingPlatformId by remember { mutableStateOf<String?>(null) }
+    var playerPickerPlatformId by remember { mutableStateOf<String?>(null) }
     val folderPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree(),
     ) { uri ->
@@ -197,8 +209,51 @@ fun LibraryManagement(
                             ) {
                                 Text("Agregar carpeta")
                             }
+                            val selectedPlayerId = selectedPlayerIds[platform.id]
+                            val selectedPlayerName = installedEmulators
+                                .firstOrNull { it.id == selectedPlayerId }
+                                ?.displayName
+                                ?: launchableApps.firstOrNull {
+                                    "generic:" + it.packageName == selectedPlayerId
+                                }?.label
+                                ?: "Sin emulador asignado"
+                            Text(
+                                "Emulador: " + selectedPlayerName,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                OutlinedButton(
+                                    onClick = { playerPickerPlatformId = platform.id },
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Text("Elegir")
+                                }
+                                Button(
+                                    onClick = { onTestPlayer(platform.id) },
+                                    enabled = selectedPlayerId != null,
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Text("Probar")
+                                }
+                            }
                         }
                     }
+                }
+            }
+        }
+
+        launchMessage?.let { message ->
+            item {
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    ),
+                ) {
+                    Text(message, modifier = Modifier.padding(12.dp))
                 }
             }
         }
@@ -220,6 +275,83 @@ fun LibraryManagement(
             LibraryConflictCard(conflict = conflict, onResolve = onResolve)
         }
     }
+
+    playerPickerPlatformId?.let { platformId ->
+        EmulatorPickerDialog(
+            platformId = platformId,
+            installedEmulators = installedEmulators,
+            launchableApps = launchableApps,
+            onDismiss = { playerPickerPlatformId = null },
+            onSelect = { playerId ->
+                onSelectPlayer(platformId, playerId)
+                playerPickerPlatformId = null
+            },
+        )
+    }
+}
+
+@Composable
+private fun EmulatorPickerDialog(
+    platformId: String,
+    installedEmulators: List<EmulatorDefinition>,
+    launchableApps: List<InstalledAppInfo>,
+    onDismiss: () -> Unit,
+    onSelect: (String) -> Unit,
+) {
+    var query by rememberSaveable(platformId) { mutableStateOf("") }
+    val known = installedEmulators.filter { platformId in it.platformIds }
+    val apps = launchableApps.filter {
+        query.isBlank() ||
+            it.label.contains(query, ignoreCase = true) ||
+            it.packageName.contains(query, ignoreCase = true)
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Elegir emulador") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    label = { Text("Buscar aplicación") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                LazyColumn(
+                    modifier = Modifier.heightIn(max = 420.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    items(known, key = { "known-" + it.id }) { emulator ->
+                        OutlinedButton(
+                            onClick = { onSelect(emulator.id) },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(emulator.displayName)
+                        }
+                    }
+                    items(apps, key = { "app-" + it.packageName }) { app ->
+                        OutlinedButton(
+                            onClick = { onSelect("generic:" + app.packageName) },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Text(app.label)
+                                Text(
+                                    app.packageName,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Cancelar") }
+        },
+    )
 }
 
 @Composable

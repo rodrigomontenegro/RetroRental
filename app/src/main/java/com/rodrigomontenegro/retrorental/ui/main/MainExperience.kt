@@ -39,6 +39,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.rodrigomontenegro.retrorental.data.library.LibraryScanSummary
 import com.rodrigomontenegro.retrorental.data.metadata.GameMetadata
+import com.rodrigomontenegro.retrorental.data.player.EmulatorDefinition
+import com.rodrigomontenegro.retrorental.data.player.InstalledAppInfo
 import com.rodrigomontenegro.retrorental.data.store.LibraryGame
 import com.rodrigomontenegro.retrorental.domain.InitialPlatforms
 import com.rodrigomontenegro.retrorental.domain.RentalSettings
@@ -61,6 +63,10 @@ fun MainExperience(
     pendingConflicts: List<RomConflict>,
     selectedPlatformIds: Set<String>,
     folderUris: Map<String, Set<String>>,
+    installedEmulators: List<EmulatorDefinition>,
+    launchableApps: List<InstalledAppInfo>,
+    selectedPlayerIds: Map<String, String>,
+    launchMessage: String?,
     message: String?,
     onRent: (String) -> Unit,
     onPlay: (String) -> Unit,
@@ -72,6 +78,8 @@ fun MainExperience(
     onTogglePlatform: (String) -> Unit,
     onFolderSelected: (String, Uri) -> Unit,
     onRemoveFolder: (String, String) -> Unit,
+    onSelectPlayer: (String, String) -> Unit,
+    onTestPlayer: (String) -> Unit,
 ) {
     var section by remember { mutableStateOf(MainSection.Rentals) }
     var returningGame by remember { mutableStateOf<LibraryGame?>(null) }
@@ -189,10 +197,16 @@ fun MainExperience(
                     pendingConflicts = pendingConflicts,
                     selectedPlatformIds = selectedPlatformIds,
                     folderUris = folderUris,
+                    installedEmulators = installedEmulators,
+                    launchableApps = launchableApps,
+                    selectedPlayerIds = selectedPlayerIds,
+                    launchMessage = launchMessage,
                     onRescan = onRescan,
                     onTogglePlatform = onTogglePlatform,
                     onFolderSelected = onFolderSelected,
                     onRemoveFolder = onRemoveFolder,
+                    onSelectPlayer = onSelectPlayer,
+                    onTestPlayer = onTestPlayer,
                     onResolve = onResolveConflict,
                 )
                 MainSection.Settings -> SettingsPage(
