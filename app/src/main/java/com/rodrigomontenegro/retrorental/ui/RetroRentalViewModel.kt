@@ -373,6 +373,27 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    fun setReplayEnabled(gameId: String, enabled: Boolean) {
+        viewModelScope.launch {
+            val updated = rentalEngine.setReplayEnabled(
+                state = _state.value.rentalState,
+                gameId = gameId,
+                enabled = enabled,
+            )
+            rentalStateStore.save(updated)
+            _state.update {
+                it.copy(
+                    rentalState = updated,
+                    storeMessage = if (enabled) {
+                        "El juego terminado podrá volver a aparecer"
+                    } else {
+                        "El juego terminado vuelve a quedar fuera del mostrador"
+                    },
+                )
+            }
+        }
+    }
+
     fun returnGame(gameId: String, outcome: ReturnOutcome) {
         viewModelScope.launch {
             val updated = rentalEngine.returnGame(

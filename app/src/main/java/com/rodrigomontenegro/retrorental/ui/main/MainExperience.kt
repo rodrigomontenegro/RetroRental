@@ -80,6 +80,7 @@ fun MainExperience(
     onRent: (String) -> Unit,
     onPlay: (String) -> Unit,
     onReturn: (String, ReturnOutcome) -> Unit,
+    onSetReplayEnabled: (String, Boolean) -> Unit,
     onRescan: () -> Unit,
     onStartStoreVisit: () -> Unit,
     onUpdateSettings: (RentalSettings) -> Unit,
@@ -201,11 +202,12 @@ fun MainExperience(
         ) { target ->
             when (target) {
                 MainSection.Rentals -> RentalsPage(
-                    activeIds = rentalState.activeRentals.map { it.gameId },
+                    rentalState = rentalState,
                     gamesById = gamesById,
                     metadataByGameId = metadataByGameId,
                     onPlay = onPlay,
                     onReturn = { id -> returningGame = gamesById[id] },
+                    onSetReplayEnabled = onSetReplayEnabled,
                 )
                 MainSection.Store -> StorePage(
                     stockIds = rentalState.stockGameIds,
@@ -274,17 +276,23 @@ fun MainExperience(
 
 @Composable
 private fun RentalsPage(
-    activeIds: List<String>,
+    rentalState: RentalStoreState,
     gamesById: Map<String, LibraryGame>,
     metadataByGameId: Map<String, GameMetadata>,
     onPlay: (String) -> Unit,
     onReturn: (String) -> Unit,
+    onSetReplayEnabled: (String, Boolean) -> Unit,
 ) {
-    val rentals = activeIds.mapNotNull(gamesById::get)
-    if (rentals.isEmpty()) {
+    val rentals = rentalState.activeRentals.mapNotNull { gamesById[it.gameId] }
+    val latestHistory = rentalState.history
+        .asReversed()
+        .distinctBy { it.gameId }
+        .mapNotNull { entry -> gamesById[entry.gameId]?.let { entry to it } }
+
+    if (rentals.isEmpty() && latestHistory.isEmpty()) {
         EmptyPage(
             title = "Todavía no alquilaste ningún juego",
-            detail = "Entrá a la tienda, elegí entre la selección semanal y llevate hasta tres.",
+            detail = "Entrá a la tienda, elegí entre la selección semanal y llevate algunos.",
         )
         return
     }
@@ -293,10 +301,69 @@ private fun RentalsPage(
         modifier = Modifier.padding(top = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        items(rentals, key = { it.id }) { game ->
-            GameCard(game, metadataByGameId[game.id]) {
-                Button(onClick = { onPlay(game.id) }) { Text("Jugar") }
-                OutlinedButton(onClick = { onReturn(game.id) }) { Text("Devolver") }
+        if (rentals.isEmpty()) {
+            item {
+                Text(
+                    "No hay juegos alquilados en este momento.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        } else {
+            item {
+                Text(
+                    "Alquilados",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            items(rentals, key = { "active-" + it.id }) { game ->
+                GameCard(game, metadataByGameId[game.id]) {
+                    Button(onClick = { onPlay(game.id) }) { Text("Jugar") }
+                    OutlinedButton(onClick = { onReturn(game.id) }) { Text("Devolver") }
+                }
+            }
+        }
+
+        if (latestHistory.isNotEmpty()) {
+            item {
+                Text(
+                    "Historial",
+                    modifier = Modifier.padding(top = 10.dp),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            items(latestHistory, key = { "history-" + it.first.gameId }) { (entry, game) ->
+                val progress = rentalState.progress[game.id]
+                GameCard(game, metadataByGameId[game.id]) {
+                    Text(
+                        when (entry.outcome) {
+                            ReturnOutcome.Completed -> "Terminado"
+                            ReturnOutcome.Abandoned -> "Abandonado"
+                            ReturnOutcome.Unfinished -> "Devuelto"
+                        },
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    if (entry.outcome == ReturnOutcome.Completed) {
+                        OutlinedButton(
+                            onClick = {
+                                onSetReplayEnabled(
+                                    game.id,
+                                    !(progress?.replayEnabled ?: false),
+                                )
+                            },
+                        ) {
+                            Text(
+                                if (progress?.replayEnabled == true) {
+                                    "No volver a ofrecer"
+                                } else {
+                                    "Permitir replay"
+                                },
+                            )
+                        }
+                    }
+                }
             }
         }
     }

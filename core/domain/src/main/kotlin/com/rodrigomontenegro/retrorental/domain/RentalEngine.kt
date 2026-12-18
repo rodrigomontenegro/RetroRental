@@ -124,6 +124,18 @@ class RentalEngine(
         )
     }
 
+    fun setReplayEnabled(
+        state: RentalStoreState,
+        gameId: String,
+        enabled: Boolean,
+    ): RentalStoreState {
+        val previous = state.progress[gameId] ?: return state
+        if (!previous.completed || previous.replayEnabled == enabled) return state
+        return state.copy(
+            progress = state.progress + (gameId to previous.copy(replayEnabled = enabled)),
+        )
+    }
+
     fun returnGame(
         state: RentalStoreState,
         gameId: String,

@@ -124,4 +124,16 @@ class RentalEngineTest {
         assertEquals(10L, returned.progress.getValue("game").abandonedUntilCycle)
     }
 
+
+    @Test
+    fun completedGameCanBeExplicitlyEnabledForReplay() {
+        val state = RentalStoreState(
+            progress = mapOf("game" to GameProgress(completed = true)),
+        )
+
+        val updated = engine.setReplayEnabled(state, "game", enabled = true)
+
+        assertTrue(updated.progress.getValue("game").replayEnabled)
+    }
+
 }
