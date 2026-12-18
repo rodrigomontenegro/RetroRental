@@ -1,5 +1,8 @@
 package com.rodrigomontenegro.retrorental.ui.onboarding
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,18 +29,21 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.rodrigomontenegro.retrorental.data.library.LibraryScanSummary
 import com.rodrigomontenegro.retrorental.domain.InitialPlatforms
 import com.rodrigomontenegro.retrorental.domain.ShelfRules
 
 enum class OnboardingPage {
     Welcome,
     Platforms,
+    RomFolders,
     RentalRules,
     Ready,
 }
@@ -47,6 +53,13 @@ fun OnboardingScreen(
     page: OnboardingPage,
     pageNumber: Int,
     pageCount: Int,
+    selectedPlatformIds: Set<String>,
+    folderUris: Map<String, Set<String>>,
+    scanSummary: LibraryScanSummary,
+    onTogglePlatform: (String) -> Unit,
+    onFolderSelected: (String, Uri) -> Unit,
+    onRemoveFolder: (String, String) -> Unit,
+    onRescan: () -> Unit,
     onBack: () -> Unit,
     onNext: () -> Unit,
 ) {
@@ -73,9 +86,20 @@ fun OnboardingScreen(
         Box(modifier = Modifier.weight(1f)) {
             when (page) {
                 OnboardingPage.Welcome -> WelcomePage()
-                OnboardingPage.Platforms -> PlatformsPage()
+                OnboardingPage.Platforms -> PlatformsPage(
+                    selectedPlatformIds = selectedPlatformIds,
+                    onTogglePlatform = onTogglePlatform,
+                )
+                OnboardingPage.RomFolders -> RomFoldersPage(
+                    selectedPlatformIds = selectedPlatformIds,
+                    folderUris = folderUris,
+                    scanSummary = scanSummary,
+                    onFolderSelected = onFolderSelected,
+                    onRemoveFolder = onRemoveFolder,
+                    onRescan = onRescan,
+                )
                 OnboardingPage.RentalRules -> RentalRulesPage()
-                OnboardingPage.Ready -> ReadyPage()
+                OnboardingPage.Ready -> ReadyPage(scanSummary)
             }
         }
 
@@ -89,7 +113,10 @@ fun OnboardingScreen(
                 }
             }
             if (page != OnboardingPage.Ready) {
-                Button(onClick = onNext) {
+                Button(
+                    onClick = onNext,
+                    enabled = page != OnboardingPage.Platforms || selectedPlatformIds.isNotEmpty(),
+                ) {
                     Text(if (page == OnboardingPage.Welcome) "Comenzar" else "Continuar")
                 }
             }
@@ -117,11 +144,10 @@ private fun WelcomePage() {
 }
 
 @Composable
-private fun PlatformsPage() {
-    var selectedIds by rememberSaveable {
-        mutableStateOf(InitialPlatforms.all.map { it.id }.toSet())
-    }
-
+private fun PlatformsPage(
+    selectedPlatformIds: Set<String>,
+    onTogglePlatform: (String) -> Unit,
+) {
     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             Text(
@@ -137,13 +163,7 @@ private fun PlatformsPage() {
         }
         items(InitialPlatforms.all, key = { it.id }) { platform ->
             Card(
-                onClick = {
-                    selectedIds = if (platform.id in selectedIds) {
-                        selectedIds - platform.id
-                    } else {
-                        selectedIds + platform.id
-                    }
-                },
+                onClick = { onTogglePlatform(platform.id) },
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant,
                 ),
@@ -155,7 +175,7 @@ private fun PlatformsPage() {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Checkbox(
-                        checked = platform.id in selectedIds,
+                        checked = platform.id in selectedPlatformIds,
                         onCheckedChange = null,
                     )
                     Column(modifier = Modifier.padding(start = 8.dp)) {
@@ -170,6 +190,128 @@ private fun PlatformsPage() {
             }
         }
     }
+}
+
+@Composable
+private fun RomFoldersPage(
+    selectedPlatformIds: Set<String>,
+    folderUris: Map<String, Set<String>>,
+    scanSummary: LibraryScanSummary,
+    onFolderSelected: (String, Uri) -> Unit,
+    onRemoveFolder: (String, String) -> Unit,
+    onRescan: () -> Unit,
+) {
+    var pendingPlatformId by remember { mutableStateOf<String?>(null) }
+    val folderPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree(),
+    ) { uri ->
+        val platformId = pendingPlatformId
+        if (uri != null && platformId != null) {
+            onFolderSelected(platformId, uri)
+        }
+        pendingPlatformId = null
+    }
+
+    val selectedPlatforms = InitialPlatforms.all.filter { it.id in selectedPlatformIds }
+
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item {
+            Text(
+                text = "Carpetas de juegos",
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                text = "Elegí dónde están las ROMs. El permiso queda guardado y se revisarán cambios al abrir la app.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 6.dp, bottom = 10.dp),
+            )
+        }
+
+        items(selectedPlatforms, key = { it.id }) { platform ->
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                ),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(platform.displayName, fontWeight = FontWeight.Bold)
+                            Text(
+                                (scanSummary.filesPerPlatform[platform.id] ?: 0).toString() +
+                                    " archivos compatibles",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                pendingPlatformId = platform.id
+                                folderPicker.launch(null)
+                            },
+                        ) {
+                            Text("Agregar")
+                        }
+                    }
+
+                    folderUris[platform.id].orEmpty().forEach { uri ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = Uri.decode(uri).substringAfterLast('/'),
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                            OutlinedButton(onClick = { onRemoveFolder(platform.id, uri) }) {
+                                Text("Quitar")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            ScanSummaryCard(scanSummary)
+        }
+        item {
+            OutlinedButton(
+                onClick = onRescan,
+                enabled = !scanSummary.isScanning && folderUris.values.any { it.isNotEmpty() },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(if (scanSummary.isScanning) "Escaneando…" else "Buscar cambios")
+            }
+        }
+    }
+}
+
+@Composable
+private fun ScanSummaryCard(summary: LibraryScanSummary) {
+    NoticeCard(
+        when {
+            summary.isScanning -> "Revisando carpetas sin modificar ningún archivo…"
+            summary.totalFiles == 0 -> "Todavía no se encontraron archivos compatibles."
+            else -> summary.totalFiles.toString() + " juegos encontrados · " +
+                summary.newFiles + " nuevos · " +
+                summary.changedFiles + " modificados · " +
+                summary.missingFiles + " ausentes"
+        },
+    )
 }
 
 @Composable
@@ -200,15 +342,16 @@ private fun RentalRulesPage() {
 }
 
 @Composable
-private fun ReadyPage() {
+private fun ReadyPage(scanSummary: LibraryScanSummary) {
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Text(
-            text = "La base está lista",
+            text = "La biblioteca está preparada",
             style = MaterialTheme.typography.headlineLarge,
             fontWeight = FontWeight.Bold,
         )
         Text(
-            text = "El siguiente bloque conectará este asistente con carpetas reales, detección de ROMs y emuladores instalados.",
+            text = scanSummary.totalFiles.toString() +
+                " archivos están listos para la siguiente etapa: identificación y revisión de versiones.",
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
