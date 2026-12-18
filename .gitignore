@@ -10,3 +10,9 @@ captures/
 **/build/
 *.jks
 *.keystore
+
+# Local backend secrets
+**/.dev.vars
+**/.dev.vars.*
+!**/.dev.vars.example
+**/node_modules/

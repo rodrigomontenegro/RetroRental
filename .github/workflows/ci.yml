@@ -38,3 +38,23 @@ jobs:
           name: RetroRental-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+  metadata-proxy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend/metadata-proxy
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+
+      - name: Install proxy dependencies
+        run: npm install --ignore-scripts
+
+      - name: Type-check metadata proxy
+        run: npm run check
