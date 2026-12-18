@@ -124,6 +124,7 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
         }
         preferences.setSelectedPlatformIds(updated)
         _state.update { it.copy(selectedPlatformIds = updated) }
+        if (_state.value.onboardingComplete) rescanLibrary()
     }
 
     fun addFolder(platformId: String, uri: Uri) {
