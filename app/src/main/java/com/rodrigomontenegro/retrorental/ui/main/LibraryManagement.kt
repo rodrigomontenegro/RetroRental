@@ -1,5 +1,8 @@
 package com.rodrigomontenegro.retrorental.ui.main
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,20 +14,25 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rodrigomontenegro.retrorental.data.library.LibraryScanSummary
+import com.rodrigomontenegro.retrorental.domain.InitialPlatforms
 import com.rodrigomontenegro.retrorental.domain.RomConflict
 import com.rodrigomontenegro.retrorental.domain.RomConflictType
 import com.rodrigomontenegro.retrorental.domain.RomResolution
@@ -35,9 +43,36 @@ import java.util.Locale
 fun LibraryManagement(
     scanSummary: LibraryScanSummary,
     pendingConflicts: List<RomConflict>,
+    selectedPlatformIds: Set<String>,
+    folderUris: Map<String, Set<String>>,
     onRescan: () -> Unit,
+    onTogglePlatform: (String) -> Unit,
+    onFolderSelected: (String, Uri) -> Unit,
+    onRemoveFolder: (String, String) -> Unit,
     onResolve: (String, RomResolution) -> Unit,
 ) {
+    var managePlatforms by rememberSaveable { mutableStateOf(false) }
+    var platformQuery by rememberSaveable { mutableStateOf("") }
+    var pendingPlatformId by remember { mutableStateOf<String?>(null) }
+    val folderPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree(),
+    ) { uri ->
+        val platformId = pendingPlatformId
+        if (uri != null && platformId != null) onFolderSelected(platformId, uri)
+        pendingPlatformId = null
+    }
+    val filteredPlatforms = remember(platformQuery) {
+        val query = platformQuery.trim()
+        if (query.isEmpty()) {
+            InitialPlatforms.all
+        } else {
+            InitialPlatforms.all.filter {
+                it.displayName.contains(query, ignoreCase = true) ||
+                    it.id.contains(query, ignoreCase = true)
+            }
+        }
+    }
+
     LazyColumn(
         modifier = Modifier.padding(top = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -71,6 +106,98 @@ fun LibraryManagement(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(if (scanSummary.isScanning) "Buscando cambios…" else "Recargar biblioteca")
+                    }
+                }
+            }
+        }
+
+        item {
+            OutlinedButton(
+                onClick = { managePlatforms = !managePlatforms },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    if (managePlatforms) {
+                        "Ocultar consolas"
+                    } else {
+                        "Administrar consolas (" + selectedPlatformIds.size + ")"
+                    },
+                )
+            }
+        }
+
+        if (managePlatforms) {
+            item {
+                OutlinedTextField(
+                    value = platformQuery,
+                    onValueChange = { platformQuery = it },
+                    label = { Text("Buscar consola o sistema") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
+            items(filteredPlatforms, key = { "platform-" + it.id }) { platform ->
+                val selected = platform.id in selectedPlatformIds
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    ),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(7.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(
+                                checked = selected,
+                                onCheckedChange = { onTogglePlatform(platform.id) },
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(platform.displayName, fontWeight = FontWeight.Bold)
+                                Text(
+                                    platform.mediaDescription,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+
+                        if (selected) {
+                            folderUris[platform.id].orEmpty().forEach { folder ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        Uri.decode(folder).substringAfterLast('/'),
+                                        modifier = Modifier.weight(1f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = MaterialTheme.typography.bodySmall,
+                                    )
+                                    OutlinedButton(
+                                        onClick = { onRemoveFolder(platform.id, folder) },
+                                    ) {
+                                        Text("Quitar")
+                                    }
+                                }
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    pendingPlatformId = platform.id
+                                    folderPicker.launch(null)
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text("Agregar carpeta")
+                            }
+                        }
                     }
                 }
             }

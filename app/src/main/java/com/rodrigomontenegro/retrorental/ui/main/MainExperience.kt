@@ -1,5 +1,6 @@
 package com.rodrigomontenegro.retrorental.ui.main
 
+import android.net.Uri
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -58,6 +59,8 @@ fun MainExperience(
     rentalSettings: RentalSettings,
     rentalsThisVisit: Int,
     pendingConflicts: List<RomConflict>,
+    selectedPlatformIds: Set<String>,
+    folderUris: Map<String, Set<String>>,
     message: String?,
     onRent: (String) -> Unit,
     onPlay: (String) -> Unit,
@@ -66,6 +69,9 @@ fun MainExperience(
     onStartStoreVisit: () -> Unit,
     onUpdateSettings: (RentalSettings) -> Unit,
     onResolveConflict: (String, RomResolution) -> Unit,
+    onTogglePlatform: (String) -> Unit,
+    onFolderSelected: (String, Uri) -> Unit,
+    onRemoveFolder: (String, String) -> Unit,
 ) {
     var section by remember { mutableStateOf(MainSection.Rentals) }
     var returningGame by remember { mutableStateOf<LibraryGame?>(null) }
@@ -181,7 +187,12 @@ fun MainExperience(
                 MainSection.Library -> LibraryManagement(
                     scanSummary = scanSummary,
                     pendingConflicts = pendingConflicts,
+                    selectedPlatformIds = selectedPlatformIds,
+                    folderUris = folderUris,
                     onRescan = onRescan,
+                    onTogglePlatform = onTogglePlatform,
+                    onFolderSelected = onFolderSelected,
+                    onRemoveFolder = onRemoveFolder,
                     onResolve = onResolveConflict,
                 )
                 MainSection.Settings -> SettingsPage(
