@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.rodrigomontenegro.retrorental.data.library.LibraryScanSummary
+import com.rodrigomontenegro.retrorental.data.metadata.GameMetadata
 import com.rodrigomontenegro.retrorental.data.store.LibraryGame
 import com.rodrigomontenegro.retrorental.domain.InitialPlatforms
 import com.rodrigomontenegro.retrorental.domain.RentalStoreState
@@ -49,6 +50,8 @@ fun MainExperience(
     games: List<LibraryGame>,
     rentalState: RentalStoreState,
     scanSummary: LibraryScanSummary,
+    metadataByGameId: Map<String, GameMetadata>,
+    metadataQueuedCount: Int,
     message: String?,
     onRent: (String) -> Unit,
     onPlay: (String) -> Unit,
@@ -100,6 +103,15 @@ fun MainExperience(
             }
         }
 
+        if (metadataQueuedCount > 0) {
+            Text(
+                text = metadataQueuedCount.toString() + " juegos visibles esperan información",
+                modifier = Modifier.padding(top = 10.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelMedium,
+            )
+        }
+
         message?.let {
             Surface(
                 modifier = Modifier
@@ -122,6 +134,7 @@ fun MainExperience(
                 MainSection.Rentals -> RentalsPage(
                     activeIds = rentalState.activeRentals.map { it.gameId },
                     gamesById = gamesById,
+                    metadataByGameId = metadataByGameId,
                     onPlay = onPlay,
                     onReturn = { id -> returningGame = gamesById[id] },
                 )
@@ -129,6 +142,7 @@ fun MainExperience(
                     stockIds = rentalState.stockGameIds,
                     activeIds = rentalState.activeRentals.mapTo(mutableSetOf()) { it.gameId },
                     gamesById = gamesById,
+                    metadataByGameId = metadataByGameId,
                     onRent = onRent,
                 )
             }
@@ -159,6 +173,7 @@ fun MainExperience(
 private fun RentalsPage(
     activeIds: List<String>,
     gamesById: Map<String, LibraryGame>,
+    metadataByGameId: Map<String, GameMetadata>,
     onPlay: (String) -> Unit,
     onReturn: (String) -> Unit,
 ) {
@@ -176,7 +191,7 @@ private fun RentalsPage(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         items(rentals, key = { it.id }) { game ->
-            GameCard(game) {
+            GameCard(game, metadataByGameId[game.id]) {
                 Button(onClick = { onPlay(game.id) }) { Text("Jugar") }
                 OutlinedButton(onClick = { onReturn(game.id) }) { Text("Devolver") }
             }
@@ -189,6 +204,7 @@ private fun StorePage(
     stockIds: List<String>,
     activeIds: Set<String>,
     gamesById: Map<String, LibraryGame>,
+    metadataByGameId: Map<String, GameMetadata>,
     onRent: (String) -> Unit,
 ) {
     val stock = stockIds.mapNotNull(gamesById::get)
@@ -206,7 +222,7 @@ private fun StorePage(
     ) {
         items(stock, key = { it.id }) { game ->
             val rented = game.id in activeIds
-            GameCard(game) {
+            GameCard(game, metadataByGameId[game.id]) {
                 Button(
                     onClick = { onRent(game.id) },
                     enabled = !rented && activeIds.size < 3,
@@ -221,6 +237,7 @@ private fun StorePage(
 @Composable
 private fun GameCard(
     game: LibraryGame,
+    metadata: GameMetadata?,
     actions: @Composable () -> Unit,
 ) {
     val platformName = InitialPlatforms.all
@@ -244,6 +261,16 @@ private fun GameCard(
                 platformName,
                 color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.labelLarge,
+            )
+            val details = listOfNotNull(
+                metadata?.primaryGenre,
+                metadata?.releaseYear?.toString(),
+                metadata?.developer,
+            ).joinToString(" · ")
+            Text(
+                text = details.ifBlank { "Sin metadata todavía" },
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { actions() }
         }
