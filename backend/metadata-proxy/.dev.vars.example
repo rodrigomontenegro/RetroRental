@@ -1,0 +1,6 @@
+SCREENSCRAPER_DEV_ID=replace_me
+SCREENSCRAPER_DEV_PASSWORD=replace_me
+APP_TOKEN=replace_with_a_long_random_value
+# Optional:
+# SCREENSCRAPER_USER=
+# SCREENSCRAPER_USER_PASSWORD=

@@ -1,0 +1,28 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "retrorental-metadata-proxy",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-18",
+  "upload_source_maps": true,
+  "vars": {
+    "SOFTWARE_NAME": "RetroRental",
+    "CACHE_SECONDS": "2592000"
+  },
+  "secrets": {
+    "required": [
+      "SCREENSCRAPER_DEV_ID",
+      "SCREENSCRAPER_DEV_PASSWORD",
+      "APP_TOKEN"
+    ]
+  },
+  "ratelimits": [
+    {
+      "name": "RATE_LIMITER",
+      "namespace_id": "1001",
+      "simple": {
+        "limit": 30,
+        "period": 60
+      }
+    }
+  ]
+}
