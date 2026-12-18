@@ -12,6 +12,9 @@ data class LibraryGame(
     val title: String,
     val platformId: String,
     val preferredRomUri: String,
+    val preferredRomFileName: String,
+    val preferredRomSize: Long,
+    val preferredRomSha1: String?,
     val variantUris: List<String>,
 )
 
@@ -53,6 +56,9 @@ class LibraryGameBuilder {
                             title = conflict.files.first().metadata.displayTitle,
                             platformId = conflict.platformId,
                             preferredRomUri = preferred.uri,
+                            preferredRomFileName = preferred.fileName,
+                            preferredRomSize = preferred.size,
+                            preferredRomSha1 = preferred.sha1,
                             variantUris = conflictFiles.map { it.uri },
                         )
                     }
@@ -75,6 +81,9 @@ class LibraryGameBuilder {
             title = metadata.displayTitle,
             platformId = file.platformId,
             preferredRomUri = file.uri,
+            preferredRomFileName = file.fileName,
+            preferredRomSize = file.size,
+            preferredRomSha1 = file.sha1,
             variantUris = listOf(file.uri),
         )
     }

@@ -11,6 +11,8 @@ import com.rodrigomontenegro.retrorental.data.library.LibrarySnapshotStore
 import com.rodrigomontenegro.retrorental.data.library.RomFolderScanner
 import com.rodrigomontenegro.retrorental.data.library.RomHashService
 import com.rodrigomontenegro.retrorental.data.library.RomReviewStore
+import com.rodrigomontenegro.retrorental.data.metadata.GameMetadata
+import com.rodrigomontenegro.retrorental.data.metadata.MetadataCacheStore
 import com.rodrigomontenegro.retrorental.data.player.EmulatorDefinition
 import com.rodrigomontenegro.retrorental.data.player.EmulatorDiscovery
 import com.rodrigomontenegro.retrorental.data.player.EmulatorLaunchResult
@@ -20,7 +22,9 @@ import com.rodrigomontenegro.retrorental.data.player.InstalledAppInfo
 import com.rodrigomontenegro.retrorental.data.store.LibraryGame
 import com.rodrigomontenegro.retrorental.data.store.LibraryGameBuilder
 import com.rodrigomontenegro.retrorental.data.store.RentalStateStore
+import com.rodrigomontenegro.retrorental.domain.CachedMetadataStatus
 import com.rodrigomontenegro.retrorental.domain.InitialPlatforms
+import com.rodrigomontenegro.retrorental.domain.MetadataRequestPlanner
 import com.rodrigomontenegro.retrorental.domain.RentResult
 import com.rodrigomontenegro.retrorental.domain.RentalEngine
 import com.rodrigomontenegro.retrorental.domain.RentalGame
@@ -53,6 +57,8 @@ data class RetroRentalUiState(
     val libraryGames: List<LibraryGame> = emptyList(),
     val rentalState: RentalStoreState = RentalStoreState(),
     val storeMessage: String? = null,
+    val metadataByGameId: Map<String, GameMetadata> = emptyMap(),
+    val metadataRequestIds: List<String> = emptyList(),
 )
 
 class RetroRentalViewModel(application: Application) : AndroidViewModel(application) {
@@ -69,6 +75,8 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
     private val rentalStateStore = RentalStateStore(application)
     private val rentalEngine = RentalEngine()
     private val rentalRules = ShelfRules()
+    private val metadataCacheStore = MetadataCacheStore(application)
+    private val metadataRequestPlanner = MetadataRequestPlanner()
 
     private val initialSelectedPlatforms = preferences.selectedPlatformIds()
     private val _state = MutableStateFlow(
@@ -273,7 +281,22 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
             )
 
             snapshotStore.save(files)
-            val rentalState = prepareStore(libraryGames)
+            val availableGameIds = libraryGames.mapTo(mutableSetOf()) { it.id }
+            val cachedMetadata = metadataCacheStore.load()
+                .filterKeys { it in availableGameIds }
+            val rentalState = prepareStore(libraryGames, cachedMetadata)
+            val metadataRequestIds = metadataRequestPlanner.plan(
+                stockGameIds = rentalState.stockGameIds,
+                activeRentalIds = rentalState.activeRentals.map { it.gameId },
+                cached = cachedMetadata.values.map { item ->
+                    CachedMetadataStatus(
+                        gameId = item.gameId,
+                        fetchedAtMillis = item.fetchedAtMillis,
+                        complete = item.complete,
+                    )
+                },
+                nowMillis = System.currentTimeMillis(),
+            )
 
             _state.update {
                 it.copy(
@@ -293,12 +316,17 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
                         .mapValues { entry -> entry.value.first().uri },
                     libraryGames = libraryGames,
                     rentalState = rentalState,
+                    metadataByGameId = cachedMetadata,
+                    metadataRequestIds = metadataRequestIds,
                 )
             }
         }
     }
 
-    private suspend fun prepareStore(games: List<LibraryGame>): RentalStoreState {
+    private suspend fun prepareStore(
+        games: List<LibraryGame>,
+        metadataByGameId: Map<String, GameMetadata>,
+    ): RentalStoreState {
         val persisted = rentalStateStore.load()
         val availableIds = games.mapTo(mutableSetOf()) { it.id }
         val sanitized = persisted.copy(
@@ -313,6 +341,8 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
                     id = game.id,
                     title = game.title,
                     platformId = game.platformId,
+                    primaryGenre = metadataByGameId[game.id]?.primaryGenre,
+                    franchise = metadataByGameId[game.id]?.franchise,
                 )
             },
             rules = rentalRules,
