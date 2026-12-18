@@ -43,16 +43,15 @@ fun RetroRentalApp(viewModel: RetroRentalViewModel = viewModel()) {
                 selectedPlatformIds = state.selectedPlatformIds,
                 folderUris = state.folderUris,
                 scanSummary = state.scanSummary,
+                pendingConflicts = state.pendingConflicts,
+                reviewedConflictCount = state.reviewedConflictCount,
                 onTogglePlatform = viewModel::togglePlatform,
                 onFolderSelected = viewModel::addFolder,
                 onRemoveFolder = viewModel::removeFolder,
+                onResolveConflict = viewModel::resolveConflict,
                 onRescan = viewModel::rescanLibrary,
-                onBack = {
-                    viewModel.setOnboardingPage(pageIndex - 1)
-                },
-                onNext = {
-                    viewModel.setOnboardingPage(pageIndex + 1)
-                },
+                onBack = { viewModel.setOnboardingPage(pageIndex - 1) },
+                onNext = { viewModel.setOnboardingPage(pageIndex + 1) },
             )
         }
     }

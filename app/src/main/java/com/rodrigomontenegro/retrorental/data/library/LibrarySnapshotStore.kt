@@ -25,6 +25,7 @@ class LibrarySnapshotStore(context: Context) {
                             fileName = item.getString("fileName"),
                             size = item.optLong("size", 0L),
                             lastModified = item.optLong("lastModified", 0L),
+                            sha1 = item.optString("sha1").ifBlank { null },
                         ),
                     )
                 }
@@ -41,7 +42,8 @@ class LibrarySnapshotStore(context: Context) {
                     .put("uri", file.uri)
                     .put("fileName", file.fileName)
                     .put("size", file.size)
-                    .put("lastModified", file.lastModified),
+                    .put("lastModified", file.lastModified)
+                    .put("sha1", file.sha1 ?: ""),
             )
         }
 

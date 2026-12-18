@@ -6,6 +6,7 @@ data class RomFile(
     val fileName: String,
     val size: Long,
     val lastModified: Long,
+    val sha1: String? = null,
 ) {
     val identity: String
         get() = platformId + "|" + uri
