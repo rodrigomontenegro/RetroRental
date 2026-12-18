@@ -11,6 +11,12 @@ import com.rodrigomontenegro.retrorental.data.library.LibrarySnapshotStore
 import com.rodrigomontenegro.retrorental.data.library.RomFolderScanner
 import com.rodrigomontenegro.retrorental.data.library.RomHashService
 import com.rodrigomontenegro.retrorental.data.library.RomReviewStore
+import com.rodrigomontenegro.retrorental.data.player.EmulatorDefinition
+import com.rodrigomontenegro.retrorental.data.player.EmulatorDiscovery
+import com.rodrigomontenegro.retrorental.data.player.EmulatorLaunchResult
+import com.rodrigomontenegro.retrorental.data.player.EmulatorLauncher
+import com.rodrigomontenegro.retrorental.data.player.EmulatorPreferences
+import com.rodrigomontenegro.retrorental.data.player.InstalledAppInfo
 import com.rodrigomontenegro.retrorental.domain.InitialPlatforms
 import com.rodrigomontenegro.retrorental.domain.RomConflict
 import com.rodrigomontenegro.retrorental.domain.RomConflictDetector
@@ -28,6 +34,11 @@ data class RetroRentalUiState(
     val scanSummary: LibraryScanSummary = LibraryScanSummary(),
     val pendingConflicts: List<RomConflict> = emptyList(),
     val reviewedConflictCount: Int = 0,
+    val installedEmulators: List<EmulatorDefinition> = emptyList(),
+    val launchableApps: List<InstalledAppInfo> = emptyList(),
+    val selectedPlayerIds: Map<String, String> = emptyMap(),
+    val sampleRomUris: Map<String, String> = emptyMap(),
+    val launchMessage: String? = null,
 )
 
 class RetroRentalViewModel(application: Application) : AndroidViewModel(application) {
@@ -37,29 +48,37 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
     private val hashService = RomHashService(application)
     private val reviewStore = RomReviewStore(application)
     private val conflictDetector = RomConflictDetector()
+    private val emulatorDiscovery = EmulatorDiscovery(application)
+    private val emulatorPreferences = EmulatorPreferences(application)
+    private val emulatorLauncher = EmulatorLauncher(application)
 
     private val initialSelectedPlatforms = preferences.selectedPlatformIds()
     private val _state = MutableStateFlow(
         RetroRentalUiState(
-            onboardingPage = preferences.onboardingPage().coerceIn(0, 5),
+            onboardingPage = preferences.onboardingPage().coerceIn(0, 6),
             selectedPlatformIds = initialSelectedPlatforms,
             folderUris = InitialPlatforms.all.associate { platform ->
                 platform.id to preferences.folderUris(platform.id)
             },
+            selectedPlayerIds = InitialPlatforms.all.mapNotNull { platform ->
+                emulatorPreferences.selectedPlayerId(platform.id)
+                    ?.let { playerId -> platform.id to playerId }
+            }.toMap(),
         ),
     )
     val state = _state.asStateFlow()
 
     init {
+        refreshEmulators()
         if (_state.value.folderUris.values.any { it.isNotEmpty() }) {
             rescanLibrary()
         }
     }
 
     fun setOnboardingPage(page: Int) {
-        val safePage = page.coerceIn(0, 5)
+        val safePage = page.coerceIn(0, 6)
         preferences.setOnboardingPage(safePage)
-        _state.update { it.copy(onboardingPage = safePage) }
+        _state.update { it.copy(onboardingPage = safePage, launchMessage = null) }
     }
 
     fun togglePlatform(platformId: String) {
@@ -103,6 +122,38 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
                 reviewedConflictCount = current.reviewedConflictCount + 1,
             )
         }
+    }
+
+    fun selectPlayer(platformId: String, playerId: String) {
+        emulatorPreferences.selectPlayer(platformId, playerId)
+        _state.update {
+            it.copy(
+                selectedPlayerIds = it.selectedPlayerIds + (platformId to playerId),
+                launchMessage = null,
+            )
+        }
+    }
+
+    fun testPlayer(platformId: String) {
+        val playerId = _state.value.selectedPlayerIds[platformId]
+        val emulator = playerId?.let(::resolvePlayer)
+        if (emulator == null) {
+            _state.update { it.copy(launchMessage = "Elegí un emulador para probarlo") }
+            return
+        }
+
+        val result = emulatorLauncher.launch(
+            emulator = emulator,
+            romUri = _state.value.sampleRomUris[platformId],
+        )
+        val message = when (result) {
+            EmulatorLaunchResult.DirectLaunch ->
+                "Se envió una ROM de prueba a " + emulator.displayName
+            EmulatorLaunchResult.OpenedWithoutGame ->
+                emulator.displayName + " se abrió, pero su plantilla todavía no inicia ROMs directamente"
+            is EmulatorLaunchResult.Failure -> result.reason
+        }
+        _state.update { it.copy(launchMessage = message) }
     }
 
     fun rescanLibrary() {
@@ -158,10 +209,33 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
                     ),
                     pendingConflicts = pending,
                     reviewedConflictCount = conflicts.size - pending.size,
+                    sampleRomUris = files
+                        .groupBy { file -> file.platformId }
+                        .mapValues { entry -> entry.value.first().uri },
                 )
             }
         }
     }
+
+    private fun refreshEmulators() {
+        _state.update {
+            it.copy(
+                installedEmulators = emulatorDiscovery.installedKnownEmulators(),
+                launchableApps = emulatorDiscovery.launchableApplications(),
+            )
+        }
+    }
+
+    private fun resolvePlayer(playerId: String): EmulatorDefinition? =
+        _state.value.installedEmulators.firstOrNull { it.id == playerId }
+            ?: if (playerId.startsWith("generic:")) {
+                val packageName = playerId.removePrefix("generic:")
+                _state.value.launchableApps
+                    .firstOrNull { it.packageName == packageName }
+                    ?.let(EmulatorDefinition::generic)
+            } else {
+                null
+            }
 
     private fun refreshFolders() {
         _state.update { current ->

@@ -21,6 +21,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -39,6 +41,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rodrigomontenegro.retrorental.data.library.LibraryScanSummary
+import com.rodrigomontenegro.retrorental.data.player.EmulatorDefinition
+import com.rodrigomontenegro.retrorental.data.player.InstalledAppInfo
 import com.rodrigomontenegro.retrorental.domain.InitialPlatforms
 import com.rodrigomontenegro.retrorental.domain.RomConflict
 import com.rodrigomontenegro.retrorental.domain.RomConflictType
@@ -51,6 +55,7 @@ enum class OnboardingPage {
     Platforms,
     RomFolders,
     RomReview,
+    Emulators,
     RentalRules,
     Ready,
 }
@@ -65,10 +70,17 @@ fun OnboardingScreen(
     scanSummary: LibraryScanSummary,
     pendingConflicts: List<RomConflict>,
     reviewedConflictCount: Int,
+    installedEmulators: List<EmulatorDefinition>,
+    launchableApps: List<InstalledAppInfo>,
+    selectedPlayerIds: Map<String, String>,
+    sampleRomUris: Map<String, String>,
+    launchMessage: String?,
     onTogglePlatform: (String) -> Unit,
     onFolderSelected: (String, Uri) -> Unit,
     onRemoveFolder: (String, String) -> Unit,
     onResolveConflict: (String, RomResolution) -> Unit,
+    onSelectPlayer: (String, String) -> Unit,
+    onTestPlayer: (String) -> Unit,
     onRescan: () -> Unit,
     onBack: () -> Unit,
     onNext: () -> Unit,
@@ -113,6 +125,16 @@ fun OnboardingScreen(
                     conflicts = pendingConflicts,
                     reviewedConflictCount = reviewedConflictCount,
                     onResolve = onResolveConflict,
+                )
+                OnboardingPage.Emulators -> EmulatorsPage(
+                    selectedPlatformIds = selectedPlatformIds,
+                    installedEmulators = installedEmulators,
+                    launchableApps = launchableApps,
+                    selectedPlayerIds = selectedPlayerIds,
+                    sampleRomUris = sampleRomUris,
+                    launchMessage = launchMessage,
+                    onSelectPlayer = onSelectPlayer,
+                    onTestPlayer = onTestPlayer,
                 )
                 OnboardingPage.RentalRules -> RentalRulesPage()
                 OnboardingPage.Ready -> ReadyPage(scanSummary, pendingConflicts.size)
@@ -508,6 +530,147 @@ private fun ScanSummaryCard(summary: LibraryScanSummary) {
                 summary.missingFiles + " ausentes"
         },
     )
+}
+
+@Composable
+private fun EmulatorsPage(
+    selectedPlatformIds: Set<String>,
+    installedEmulators: List<EmulatorDefinition>,
+    launchableApps: List<InstalledAppInfo>,
+    selectedPlayerIds: Map<String, String>,
+    sampleRomUris: Map<String, String>,
+    launchMessage: String?,
+    onSelectPlayer: (String, String) -> Unit,
+    onTestPlayer: (String) -> Unit,
+) {
+    var expandedPlatformId by remember { mutableStateOf<String?>(null) }
+    val platforms = InitialPlatforms.all.filter { it.id in selectedPlatformIds }
+
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item {
+            Text(
+                text = "Elegir emuladores",
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                text = "Detectamos plantillas conocidas, pero también podés elegir cualquier aplicación instalada. La prueba confirma si acepta la ROM directamente.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 6.dp, bottom = 10.dp),
+            )
+        }
+
+        items(platforms, key = { it.id }) { platform ->
+            val compatible = installedEmulators.filter { platform.id in it.platformIds }
+            val selectedId = selectedPlayerIds[platform.id]
+            val selectedGeneric = selectedId
+                ?.takeIf { it.startsWith("generic:") }
+                ?.removePrefix("generic:")
+                ?.let { packageName -> launchableApps.firstOrNull { it.packageName == packageName } }
+
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                ),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(platform.displayName, fontWeight = FontWeight.Bold)
+
+                    compatible.forEach { emulator ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(
+                                selected = selectedId == emulator.id,
+                                onClick = { onSelectPlayer(platform.id, emulator.id) },
+                            )
+                            Column {
+                                Text(emulator.displayName)
+                                Text(
+                                    if (emulator.launchStrategy.name == "OpenApplication") {
+                                        "Requiere configurar el core para lanzamiento directo"
+                                    } else {
+                                        "Plantilla de lanzamiento directo"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+
+                    if (selectedGeneric != null) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = true, onClick = null)
+                            Column {
+                                Text(selectedGeneric.label)
+                                Text(
+                                    selectedGeneric.packageName,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+
+                    Box {
+                        OutlinedButton(
+                            onClick = { expandedPlatformId = platform.id },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text("Elegir otra aplicación instalada")
+                        }
+                        DropdownMenu(
+                            expanded = expandedPlatformId == platform.id,
+                            onDismissRequest = { expandedPlatformId = null },
+                        ) {
+                            launchableApps.forEach { app ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Column {
+                                            Text(app.label)
+                                            Text(
+                                                app.packageName,
+                                                style = MaterialTheme.typography.bodySmall,
+                                            )
+                                        }
+                                    },
+                                    onClick = {
+                                        onSelectPlayer(platform.id, "generic:" + app.packageName)
+                                        expandedPlatformId = null
+                                    },
+                                )
+                            }
+                        }
+                    }
+
+                    Button(
+                        onClick = { onTestPlayer(platform.id) },
+                        enabled = selectedId != null,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            if (sampleRomUris[platform.id] == null) {
+                                "Abrir emulador"
+                            } else {
+                                "Probar con una ROM"
+                            },
+                        )
+                    }
+                }
+            }
+        }
+
+        launchMessage?.let { message ->
+            item { NoticeCard(message) }
+        }
+    }
 }
 
 @Composable
