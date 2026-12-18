@@ -27,6 +27,9 @@ import com.rodrigomontenegro.retrorental.data.store.LibraryGame
 import com.rodrigomontenegro.retrorental.data.store.LibraryGameBuilder
 import com.rodrigomontenegro.retrorental.data.store.RentalSettingsStore
 import com.rodrigomontenegro.retrorental.data.store.RentalStateStore
+import com.rodrigomontenegro.retrorental.data.theme.BuiltInThemes
+import com.rodrigomontenegro.retrorental.data.theme.ThemeDefinition
+import com.rodrigomontenegro.retrorental.data.theme.ThemeStore
 import com.rodrigomontenegro.retrorental.domain.CachedMetadataStatus
 import com.rodrigomontenegro.retrorental.domain.InitialPlatforms
 import com.rodrigomontenegro.retrorental.domain.MetadataRequestPlanner
@@ -67,6 +70,8 @@ data class RetroRentalUiState(
     val rentalSettings: RentalSettings = RentalSettings(),
     val rentalsThisVisit: Int = 0,
     val retroAchievements: RetroAchievementsUiState = RetroAchievementsUiState(),
+    val themes: List<ThemeDefinition> = emptyList(),
+    val selectedTheme: ThemeDefinition = BuiltInThemes.videoStore,
 )
 
 class RetroRentalViewModel(application: Application) : AndroidViewModel(application) {
@@ -88,14 +93,19 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
     private val retroAchievementsClient = RetroAchievementsClient()
     private val retroAchievementsCredentialsStore =
         RetroAchievementsCredentialsStore(application)
+    private val themeStore = ThemeStore(application)
 
     private val initialSelectedPlatforms = preferences.selectedPlatformIds()
     private val initialRentalSettings = rentalSettingsStore.load()
+    private val initialThemes = themeStore.themes()
+    private val initialTheme = themeStore.selected()
     private val _state = MutableStateFlow(
         RetroRentalUiState(
             onboardingPage = preferences.onboardingPage().coerceIn(0, 6),
             onboardingComplete = preferences.onboardingComplete(),
             rentalSettings = initialRentalSettings,
+            themes = initialThemes,
+            selectedTheme = initialTheme,
             selectedPlatformIds = initialSelectedPlatforms,
             folderUris = InitialPlatforms.all.associate { platform ->
                 platform.id to preferences.folderUris(platform.id)
@@ -192,6 +202,100 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
 
     fun startStoreVisit() {
         _state.update { it.copy(rentalsThisVisit = 0, storeMessage = null) }
+    }
+
+    fun selectTheme(themeId: String) {
+        runCatching {
+            themeStore.select(themeId)
+            val selected = themeStore.selected()
+            _state.update { it.copy(selectedTheme = selected, storeMessage = "Tema aplicado") }
+        }.onFailure { error ->
+            _state.update { it.copy(storeMessage = error.message ?: "No se pudo aplicar el tema") }
+        }
+    }
+
+    fun importTheme(uri: Uri) {
+        viewModelScope.launch {
+            runCatching {
+                val raw = getApplication<Application>().contentResolver
+                    .openInputStream(uri)
+                    ?.bufferedReader()
+                    ?.use { it.readText() }
+                    ?: error("No se pudo leer el archivo")
+                val imported = ThemeDefinition.fromJson(raw, generateNewId = true)
+                val themes = themeStore.saveCustom(imported)
+                _state.update {
+                    it.copy(
+                        themes = themes,
+                        selectedTheme = imported,
+                        storeMessage = "Tema importado",
+                    )
+                }
+            }.onFailure { error ->
+                _state.update {
+                    it.copy(storeMessage = error.message ?: "El tema no es válido")
+                }
+            }
+        }
+    }
+
+    fun exportSelectedTheme(uri: Uri) {
+        viewModelScope.launch {
+            runCatching {
+                getApplication<Application>().contentResolver
+                    .openOutputStream(uri, "wt")
+                    ?.bufferedWriter()
+                    ?.use { it.write(_state.value.selectedTheme.toJson()) }
+                    ?: error("No se pudo crear el archivo")
+            }.onSuccess {
+                _state.update { it.copy(storeMessage = "Tema exportado") }
+            }.onFailure { error ->
+                _state.update {
+                    it.copy(storeMessage = error.message ?: "No se pudo exportar el tema")
+                }
+            }
+        }
+    }
+
+    fun createTheme(
+        name: String,
+        primary: String,
+        secondary: String,
+        background: String,
+        surface: String,
+        surfaceVariant: String,
+        text: String,
+        mutedText: String,
+        error: String,
+    ) {
+        runCatching {
+            ThemeDefinition(
+                id = "",
+                name = name,
+                dark = true,
+                primary = primary,
+                secondary = secondary,
+                background = background,
+                surface = surface,
+                surfaceVariant = surfaceVariant,
+                text = text,
+                mutedText = mutedText,
+                error = error,
+            ).validated()
+        }.onSuccess { theme ->
+            val themes = themeStore.saveCustom(theme)
+            _state.update {
+                it.copy(
+                    themes = themes,
+                    selectedTheme = theme,
+                    storeMessage = "Tema guardado",
+                )
+            }
+        }.onFailure { failure ->
+            _state.update {
+                it.copy(storeMessage = failure.message ?: "Revisá los colores del tema")
+            }
+        }
     }
 
     fun connectRetroAchievements(username: String, apiKey: String) {

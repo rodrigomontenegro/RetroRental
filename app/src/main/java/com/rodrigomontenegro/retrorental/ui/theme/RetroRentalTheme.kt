@@ -1,30 +1,68 @@
 package com.rodrigomontenegro.retrorental.ui.theme
 
+import android.graphics.Color as AndroidColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-
-private val VideoStoreColors = darkColorScheme(
-    primary = Color(0xFFFFC857),
-    onPrimary = Color(0xFF241A0B),
-    secondary = Color(0xFF6DD3CE),
-    onSecondary = Color(0xFF071F1E),
-    background = Color(0xFF10141C),
-    onBackground = Color(0xFFF4EFE2),
-    surface = Color(0xFF1A202B),
-    onSurface = Color(0xFFF4EFE2),
-    surfaceVariant = Color(0xFF272F3D),
-    onSurfaceVariant = Color(0xFFC8CED8),
-    error = Color(0xFFFF6B6B),
-)
+import androidx.compose.ui.graphics.luminance
+import com.rodrigomontenegro.retrorental.data.theme.BuiltInThemes
+import com.rodrigomontenegro.retrorental.data.theme.ThemeDefinition
 
 @Composable
-fun RetroRentalTheme(content: @Composable () -> Unit) {
+fun RetroRentalTheme(
+    theme: ThemeDefinition = BuiltInThemes.videoStore,
+    content: @Composable () -> Unit,
+) {
+    val primary = theme.primary.color()
+    val secondary = theme.secondary.color()
+    val background = theme.background.color()
+    val surface = theme.surface.color()
+    val surfaceVariant = theme.surfaceVariant.color()
+    val text = theme.text.color()
+    val mutedText = theme.mutedText.color()
+    val error = theme.error.color()
+
+    val scheme = if (theme.dark) {
+        darkColorScheme(
+            primary = primary,
+            onPrimary = primary.contrastColor(),
+            secondary = secondary,
+            onSecondary = secondary.contrastColor(),
+            background = background,
+            onBackground = text,
+            surface = surface,
+            onSurface = text,
+            surfaceVariant = surfaceVariant,
+            onSurfaceVariant = mutedText,
+            error = error,
+        )
+    } else {
+        lightColorScheme(
+            primary = primary,
+            onPrimary = primary.contrastColor(),
+            secondary = secondary,
+            onSecondary = secondary.contrastColor(),
+            background = background,
+            onBackground = text,
+            surface = surface,
+            onSurface = text,
+            surfaceVariant = surfaceVariant,
+            onSurfaceVariant = mutedText,
+            error = error,
+        )
+    }
+
     MaterialTheme(
-        colorScheme = VideoStoreColors,
+        colorScheme = scheme,
         typography = Typography(),
         content = content,
     )
 }
+
+private fun String.color(): Color = Color(AndroidColor.parseColor(this))
+
+private fun Color.contrastColor(): Color =
+    if (luminance() > 0.48f) Color(0xFF15110C) else Color(0xFFF9F6EF)
