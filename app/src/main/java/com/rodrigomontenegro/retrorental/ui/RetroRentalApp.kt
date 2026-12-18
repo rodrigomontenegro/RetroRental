@@ -10,22 +10,21 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.rodrigomontenegro.retrorental.ui.onboarding.OnboardingPage
 import com.rodrigomontenegro.retrorental.ui.onboarding.OnboardingScreen
 
 @Composable
-fun RetroRentalApp() {
-    var pageIndex by rememberSaveable { mutableIntStateOf(0) }
-    val pages = remember { OnboardingPage.entries }
+fun RetroRentalApp(viewModel: RetroRentalViewModel = viewModel()) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val pages = OnboardingPage.entries
+    val currentPage = state.onboardingPage.coerceIn(0, pages.lastIndex)
 
     Surface(modifier = Modifier.fillMaxSize()) {
         AnimatedContent(
-            targetState = pageIndex,
+            targetState = currentPage,
             transitionSpec = {
                 val direction = if (targetState > initialState) {
                     AnimatedContentTransitionScope.SlideDirection.Left
@@ -36,13 +35,24 @@ fun RetroRentalApp() {
                     .togetherWith(slideOutOfContainer(direction, tween(280)) + fadeOut(tween(140)))
             },
             label = "onboarding-page",
-        ) { index ->
+        ) { pageIndex ->
             OnboardingScreen(
-                page = pages[index],
-                pageNumber = index + 1,
+                page = pages[pageIndex],
+                pageNumber = pageIndex + 1,
                 pageCount = pages.size,
-                onBack = { if (pageIndex > 0) pageIndex -= 1 },
-                onNext = { if (pageIndex < pages.lastIndex) pageIndex += 1 },
+                selectedPlatformIds = state.selectedPlatformIds,
+                folderUris = state.folderUris,
+                scanSummary = state.scanSummary,
+                onTogglePlatform = viewModel::togglePlatform,
+                onFolderSelected = viewModel::addFolder,
+                onRemoveFolder = viewModel::removeFolder,
+                onRescan = viewModel::rescanLibrary,
+                onBack = {
+                    viewModel.setOnboardingPage(pageIndex - 1)
+                },
+                onNext = {
+                    viewModel.setOnboardingPage(pageIndex + 1)
+                },
             )
         }
     }
