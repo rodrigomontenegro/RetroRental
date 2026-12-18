@@ -59,7 +59,8 @@ export default {
     }
 
     const cacheKey = await metadataCacheKey(input);
-    const cached = await caches.default.match(cacheKey);
+    const defaultCache = (caches as unknown as { default: Cache }).default;
+    const cached = await defaultCache.match(cacheKey);
     if (cached) return cached;
 
     try {
@@ -67,7 +68,7 @@ export default {
       const response = json(metadata, 200, {
         "Cache-Control": "public, max-age=" + cacheSeconds(env),
       });
-      await caches.default.put(cacheKey, response.clone());
+      await defaultCache.put(cacheKey, response.clone());
       return response;
     } catch (error) {
       return json({ error: messageOf(error) }, 502);
