@@ -40,6 +40,7 @@ fun RetroRentalApp(viewModel: RetroRentalViewModel = viewModel()) {
                 launchableApps = state.launchableApps,
                 selectedPlayerIds = state.selectedPlayerIds,
                 launchMessage = state.launchMessage,
+                retroAchievements = state.retroAchievements,
                 message = state.storeMessage,
                 onRent = viewModel::rentGame,
                 onPlay = viewModel::playGame,
@@ -53,6 +54,8 @@ fun RetroRentalApp(viewModel: RetroRentalViewModel = viewModel()) {
                 onRemoveFolder = viewModel::removeFolder,
                 onSelectPlayer = viewModel::selectPlayer,
                 onTestPlayer = viewModel::testPlayer,
+                onConnectRetroAchievements = viewModel::connectRetroAchievements,
+                onDisconnectRetroAchievements = viewModel::disconnectRetroAchievements,
             )
         } else {
             AnimatedContent(

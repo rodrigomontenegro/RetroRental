@@ -6,6 +6,10 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.rodrigomontenegro.retrorental.data.AppPreferences
+import com.rodrigomontenegro.retrorental.data.achievements.RetroAchievementsClient
+import com.rodrigomontenegro.retrorental.data.achievements.RetroAchievementsCredentials
+import com.rodrigomontenegro.retrorental.data.achievements.RetroAchievementsCredentialsStore
+import com.rodrigomontenegro.retrorental.data.achievements.RetroAchievementsUiState
 import com.rodrigomontenegro.retrorental.data.library.LibraryScanSummary
 import com.rodrigomontenegro.retrorental.data.library.LibrarySnapshotStore
 import com.rodrigomontenegro.retrorental.data.library.RomFolderScanner
@@ -62,6 +66,7 @@ data class RetroRentalUiState(
     val metadataRequestIds: List<String> = emptyList(),
     val rentalSettings: RentalSettings = RentalSettings(),
     val rentalsThisVisit: Int = 0,
+    val retroAchievements: RetroAchievementsUiState = RetroAchievementsUiState(),
 )
 
 class RetroRentalViewModel(application: Application) : AndroidViewModel(application) {
@@ -80,6 +85,9 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
     private val rentalSettingsStore = RentalSettingsStore(application)
     private val metadataCacheStore = MetadataCacheStore(application)
     private val metadataRequestPlanner = MetadataRequestPlanner()
+    private val retroAchievementsClient = RetroAchievementsClient()
+    private val retroAchievementsCredentialsStore =
+        RetroAchievementsCredentialsStore(application)
 
     private val initialSelectedPlatforms = preferences.selectedPlatformIds()
     private val initialRentalSettings = rentalSettingsStore.load()
@@ -102,6 +110,7 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
 
     init {
         refreshEmulators()
+        refreshRetroAchievements()
         if (_state.value.folderUris.values.any { it.isNotEmpty() }) {
             rescanLibrary()
         }
@@ -183,6 +192,32 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
 
     fun startStoreVisit() {
         _state.update { it.copy(rentalsThisVisit = 0, storeMessage = null) }
+    }
+
+    fun connectRetroAchievements(username: String, apiKey: String) {
+        val credentials = RetroAchievementsCredentials(username.trim(), apiKey.trim())
+        if (credentials.username.isBlank() || credentials.apiKey.isBlank()) {
+            _state.update {
+                it.copy(
+                    retroAchievements = it.retroAchievements.copy(
+                        message = "Ingresá usuario y Web API Key",
+                    ),
+                )
+            }
+            return
+        }
+        validateRetroAchievements(credentials, saveOnSuccess = true)
+    }
+
+    fun disconnectRetroAchievements() {
+        retroAchievementsCredentialsStore.clear()
+        _state.update {
+            it.copy(
+                retroAchievements = RetroAchievementsUiState(
+                    message = "Cuenta de RetroAchievements desconectada",
+                ),
+            )
+        }
     }
 
     fun updateRentalSettings(settings: RentalSettings) {
@@ -402,6 +437,67 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
             EmulatorLaunchResult.OpenedWithoutGame ->
                 emulator.displayName + " se abrió, pero no aceptó el lanzamiento directo"
             is EmulatorLaunchResult.Failure -> result.reason
+        }
+    }
+
+    private fun refreshRetroAchievements() {
+        val credentials = retroAchievementsCredentialsStore.load() ?: return
+        _state.update {
+            it.copy(
+                retroAchievements = RetroAchievementsUiState(
+                    username = credentials.username,
+                    configured = true,
+                    isChecking = true,
+                ),
+            )
+        }
+        validateRetroAchievements(credentials, saveOnSuccess = false)
+    }
+
+    private fun validateRetroAchievements(
+        credentials: RetroAchievementsCredentials,
+        saveOnSuccess: Boolean,
+    ) {
+        _state.update {
+            it.copy(
+                retroAchievements = it.retroAchievements.copy(
+                    username = credentials.username,
+                    configured = true,
+                    isChecking = true,
+                    message = "Comprobando cuenta…",
+                ),
+            )
+        }
+        viewModelScope.launch {
+            retroAchievementsClient.profile(credentials)
+                .onSuccess { profile ->
+                    if (saveOnSuccess) retroAchievementsCredentialsStore.save(credentials)
+                    _state.update {
+                        it.copy(
+                            retroAchievements = RetroAchievementsUiState(
+                                username = profile.username,
+                                configured = true,
+                                connected = true,
+                                isChecking = false,
+                                totalPoints = profile.totalPoints,
+                                message = "Cuenta conectada",
+                            ),
+                        )
+                    }
+                }
+                .onFailure { error ->
+                    _state.update {
+                        it.copy(
+                            retroAchievements = RetroAchievementsUiState(
+                                username = credentials.username,
+                                configured = !saveOnSuccess,
+                                connected = false,
+                                isChecking = false,
+                                message = error.message ?: "No se pudo conectar",
+                            ),
+                        )
+                    }
+                }
         }
     }
 

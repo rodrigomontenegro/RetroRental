@@ -25,6 +25,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -32,11 +33,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import com.rodrigomontenegro.retrorental.data.achievements.RetroAchievementsUiState
 import com.rodrigomontenegro.retrorental.data.library.LibraryScanSummary
 import com.rodrigomontenegro.retrorental.data.metadata.GameMetadata
 import com.rodrigomontenegro.retrorental.data.player.EmulatorDefinition
@@ -67,6 +71,7 @@ fun MainExperience(
     launchableApps: List<InstalledAppInfo>,
     selectedPlayerIds: Map<String, String>,
     launchMessage: String?,
+    retroAchievements: RetroAchievementsUiState,
     message: String?,
     onRent: (String) -> Unit,
     onPlay: (String) -> Unit,
@@ -80,6 +85,8 @@ fun MainExperience(
     onRemoveFolder: (String, String) -> Unit,
     onSelectPlayer: (String, String) -> Unit,
     onTestPlayer: (String) -> Unit,
+    onConnectRetroAchievements: (String, String) -> Unit,
+    onDisconnectRetroAchievements: () -> Unit,
 ) {
     var section by remember { mutableStateOf(MainSection.Rentals) }
     var returningGame by remember { mutableStateOf<LibraryGame?>(null) }
@@ -211,7 +218,10 @@ fun MainExperience(
                 )
                 MainSection.Settings -> SettingsPage(
                     settings = rentalSettings,
+                    retroAchievements = retroAchievements,
                     onUpdate = onUpdateSettings,
+                    onConnectRetroAchievements = onConnectRetroAchievements,
+                    onDisconnectRetroAchievements = onDisconnectRetroAchievements,
                 )
             }
         }
@@ -412,8 +422,16 @@ private fun SectionButton(
 @Composable
 private fun SettingsPage(
     settings: RentalSettings,
+    retroAchievements: RetroAchievementsUiState,
     onUpdate: (RentalSettings) -> Unit,
+    onConnectRetroAchievements: (String, String) -> Unit,
+    onDisconnectRetroAchievements: () -> Unit,
 ) {
+    var raUsername by rememberSaveable(retroAchievements.username) {
+        mutableStateOf(retroAchievements.username)
+    }
+    var raApiKey by rememberSaveable { mutableStateOf("") }
+
     LazyColumn(
         modifier = Modifier.padding(top = 16.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -480,6 +498,83 @@ private fun SettingsPage(
                 0,
                 52,
             ) { onUpdate(settings.copy(abandonedCooldownCycles = it)) }
+        }
+        item {
+            Text(
+                "RetroAchievements",
+                modifier = Modifier.padding(top = 20.dp, bottom = 4.dp),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                "La Web API Key se cifra con el almacén seguro de Android.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        item {
+            OutlinedTextField(
+                value = raUsername,
+                onValueChange = { raUsername = it },
+                label = { Text("Usuario") },
+                singleLine = true,
+                enabled = !retroAchievements.isChecking,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        item {
+            OutlinedTextField(
+                value = raApiKey,
+                onValueChange = { raApiKey = it },
+                label = {
+                    Text(
+                        if (retroAchievements.configured) {
+                            "Nueva Web API Key (opcional)"
+                        } else {
+                            "Web API Key"
+                        },
+                    )
+                },
+                singleLine = true,
+                enabled = !retroAchievements.isChecking,
+                visualTransformation = PasswordVisualTransformation(),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        item {
+            retroAchievements.message?.let {
+                Text(
+                    it,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+            }
+            retroAchievements.totalPoints?.let {
+                Text(
+                    it.toString() + " puntos",
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+            }
+            if (retroAchievements.connected) {
+                OutlinedButton(
+                    onClick = onDisconnectRetroAchievements,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("Desconectar cuenta")
+                }
+            } else {
+                Button(
+                    onClick = { onConnectRetroAchievements(raUsername, raApiKey) },
+                    enabled = !retroAchievements.isChecking &&
+                        raUsername.isNotBlank() &&
+                        raApiKey.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(if (retroAchievements.isChecking) "Comprobando…" else "Conectar cuenta")
+                }
+            }
         }
     }
 }
