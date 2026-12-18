@@ -17,11 +17,21 @@ import com.rodrigomontenegro.retrorental.data.player.EmulatorLaunchResult
 import com.rodrigomontenegro.retrorental.data.player.EmulatorLauncher
 import com.rodrigomontenegro.retrorental.data.player.EmulatorPreferences
 import com.rodrigomontenegro.retrorental.data.player.InstalledAppInfo
+import com.rodrigomontenegro.retrorental.data.store.LibraryGame
+import com.rodrigomontenegro.retrorental.data.store.LibraryGameBuilder
+import com.rodrigomontenegro.retrorental.data.store.RentalStateStore
 import com.rodrigomontenegro.retrorental.domain.InitialPlatforms
+import com.rodrigomontenegro.retrorental.domain.RentResult
+import com.rodrigomontenegro.retrorental.domain.RentalEngine
+import com.rodrigomontenegro.retrorental.domain.RentalGame
+import com.rodrigomontenegro.retrorental.domain.RentalStoreState
+import com.rodrigomontenegro.retrorental.domain.ReturnOutcome
 import com.rodrigomontenegro.retrorental.domain.RomConflict
 import com.rodrigomontenegro.retrorental.domain.RomConflictDetector
 import com.rodrigomontenegro.retrorental.domain.RomDescriptor
 import com.rodrigomontenegro.retrorental.domain.RomResolution
+import com.rodrigomontenegro.retrorental.domain.ShelfRules
+import java.time.LocalDate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -29,6 +39,7 @@ import kotlinx.coroutines.launch
 
 data class RetroRentalUiState(
     val onboardingPage: Int = 0,
+    val onboardingComplete: Boolean = false,
     val selectedPlatformIds: Set<String> = emptySet(),
     val folderUris: Map<String, Set<String>> = emptyMap(),
     val scanSummary: LibraryScanSummary = LibraryScanSummary(),
@@ -39,6 +50,9 @@ data class RetroRentalUiState(
     val selectedPlayerIds: Map<String, String> = emptyMap(),
     val sampleRomUris: Map<String, String> = emptyMap(),
     val launchMessage: String? = null,
+    val libraryGames: List<LibraryGame> = emptyList(),
+    val rentalState: RentalStoreState = RentalStoreState(),
+    val storeMessage: String? = null,
 )
 
 class RetroRentalViewModel(application: Application) : AndroidViewModel(application) {
@@ -51,11 +65,16 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
     private val emulatorDiscovery = EmulatorDiscovery(application)
     private val emulatorPreferences = EmulatorPreferences(application)
     private val emulatorLauncher = EmulatorLauncher(application)
+    private val libraryGameBuilder = LibraryGameBuilder()
+    private val rentalStateStore = RentalStateStore(application)
+    private val rentalEngine = RentalEngine()
+    private val rentalRules = ShelfRules()
 
     private val initialSelectedPlatforms = preferences.selectedPlatformIds()
     private val _state = MutableStateFlow(
         RetroRentalUiState(
             onboardingPage = preferences.onboardingPage().coerceIn(0, 6),
+            onboardingComplete = preferences.onboardingComplete(),
             selectedPlatformIds = initialSelectedPlatforms,
             folderUris = InitialPlatforms.all.associate { platform ->
                 platform.id to preferences.folderUris(platform.id)
@@ -79,6 +98,11 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
         val safePage = page.coerceIn(0, 6)
         preferences.setOnboardingPage(safePage)
         _state.update { it.copy(onboardingPage = safePage, launchMessage = null) }
+    }
+
+    fun completeOnboarding() {
+        preferences.setOnboardingComplete(true)
+        _state.update { it.copy(onboardingComplete = true, storeMessage = null) }
     }
 
     fun togglePlatform(platformId: String) {
@@ -122,6 +146,7 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
                 reviewedConflictCount = current.reviewedConflictCount + 1,
             )
         }
+        rescanLibrary()
     }
 
     fun selectPlayer(platformId: String, playerId: String) {
@@ -135,25 +160,73 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun testPlayer(platformId: String) {
-        val playerId = _state.value.selectedPlayerIds[platformId]
-        val emulator = playerId?.let(::resolvePlayer)
-        if (emulator == null) {
-            _state.update { it.copy(launchMessage = "Elegí un emulador para probarlo") }
-            return
-        }
-
-        val result = emulatorLauncher.launch(
-            emulator = emulator,
+        val message = launchWithConfiguredPlayer(
+            platformId = platformId,
             romUri = _state.value.sampleRomUris[platformId],
         )
-        val message = when (result) {
-            EmulatorLaunchResult.DirectLaunch ->
-                "Se envió una ROM de prueba a " + emulator.displayName
-            EmulatorLaunchResult.OpenedWithoutGame ->
-                emulator.displayName + " se abrió, pero su plantilla todavía no inicia ROMs directamente"
-            is EmulatorLaunchResult.Failure -> result.reason
-        }
         _state.update { it.copy(launchMessage = message) }
+    }
+
+    fun rentGame(gameId: String) {
+        viewModelScope.launch {
+            when (
+                val result = rentalEngine.rent(
+                    state = _state.value.rentalState,
+                    gameId = gameId,
+                    nowMillis = System.currentTimeMillis(),
+                    maxActiveRentals = rentalRules.maxActiveRentals,
+                )
+            ) {
+                is RentResult.Rejected -> {
+                    _state.update { it.copy(storeMessage = result.reason) }
+                }
+                is RentResult.Success -> {
+                    rentalStateStore.save(result.state)
+                    _state.update {
+                        it.copy(
+                            rentalState = result.state,
+                            storeMessage = "Juego alquilado",
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun returnGame(gameId: String, outcome: ReturnOutcome) {
+        viewModelScope.launch {
+            val updated = rentalEngine.returnGame(
+                state = _state.value.rentalState,
+                gameId = gameId,
+                outcome = outcome,
+                nowMillis = System.currentTimeMillis(),
+            )
+            rentalStateStore.save(updated)
+            _state.update {
+                it.copy(
+                    rentalState = updated,
+                    storeMessage = when (outcome) {
+                        ReturnOutcome.Completed -> "Marcado como terminado y devuelto"
+                        ReturnOutcome.Abandoned -> "Devuelto; podrá reaparecer en cuatro semanas"
+                        ReturnOutcome.Unfinished -> "Devuelto sin terminar"
+                    },
+                )
+            }
+        }
+    }
+
+    fun playGame(gameId: String) {
+        val game = _state.value.libraryGames.firstOrNull { it.id == gameId }
+        if (game == null) {
+            _state.update { it.copy(storeMessage = "El archivo del juego ya no está disponible") }
+            return
+        }
+        val message = launchWithConfiguredPlayer(game.platformId, game.preferredRomUri)
+        _state.update { it.copy(storeMessage = message) }
+    }
+
+    fun clearStoreMessage() {
+        _state.update { it.copy(storeMessage = null) }
     }
 
     fun rescanLibrary() {
@@ -193,8 +266,14 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
                 },
             )
             val pending = conflicts.filter { reviewStore.resolution(it.id) == null }
+            val libraryGames = libraryGameBuilder.build(
+                files = files,
+                conflicts = conflicts,
+                resolutionFor = reviewStore::resolution,
+            )
 
             snapshotStore.save(files)
+            val rentalState = prepareStore(libraryGames)
 
             _state.update {
                 it.copy(
@@ -212,8 +291,52 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
                     sampleRomUris = files
                         .groupBy { file -> file.platformId }
                         .mapValues { entry -> entry.value.first().uri },
+                    libraryGames = libraryGames,
+                    rentalState = rentalState,
                 )
             }
+        }
+    }
+
+    private suspend fun prepareStore(games: List<LibraryGame>): RentalStoreState {
+        val persisted = rentalStateStore.load()
+        val availableIds = games.mapTo(mutableSetOf()) { it.id }
+        val sanitized = persisted.copy(
+            stockGameIds = persisted.stockGameIds.filter { it in availableIds },
+            activeRentals = persisted.activeRentals.filter { it.gameId in availableIds },
+        )
+        val cycle = LocalDate.now().toEpochDay() / 7L
+        val current = rentalEngine.ensureCurrentStock(
+            state = sanitized,
+            games = games.map { game ->
+                RentalGame(
+                    id = game.id,
+                    title = game.title,
+                    platformId = game.platformId,
+                )
+            },
+            rules = rentalRules,
+            cycle = cycle,
+            seed = cycle xor 0x52454E54L,
+        )
+        rentalStateStore.save(current)
+        return current
+    }
+
+    private fun launchWithConfiguredPlayer(
+        platformId: String,
+        romUri: String?,
+    ): String {
+        val playerId = _state.value.selectedPlayerIds[platformId]
+        val emulator = playerId?.let(::resolvePlayer)
+            ?: return "Elegí un emulador para esta consola"
+
+        return when (val result = emulatorLauncher.launch(emulator, romUri)) {
+            EmulatorLaunchResult.DirectLaunch ->
+                "Se envió el juego a " + emulator.displayName
+            EmulatorLaunchResult.OpenedWithoutGame ->
+                emulator.displayName + " se abrió, pero no aceptó el lanzamiento directo"
+            is EmulatorLaunchResult.Failure -> result.reason
         }
     }
 

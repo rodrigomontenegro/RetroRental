@@ -11,6 +11,12 @@ class AppPreferences(context: Context) {
 
     fun onboardingPage(): Int = preferences.getInt(KEY_ONBOARDING_PAGE, 0)
 
+    fun onboardingComplete(): Boolean = preferences.getBoolean(KEY_ONBOARDING_COMPLETE, false)
+
+    fun setOnboardingComplete(complete: Boolean) {
+        preferences.edit().putBoolean(KEY_ONBOARDING_COMPLETE, complete).apply()
+    }
+
     fun setOnboardingPage(page: Int) {
         preferences.edit().putInt(KEY_ONBOARDING_PAGE, page).apply()
     }
@@ -45,6 +51,7 @@ class AppPreferences(context: Context) {
 
     private companion object {
         const val KEY_ONBOARDING_PAGE = "onboarding_page"
+        const val KEY_ONBOARDING_COMPLETE = "onboarding_complete"
         const val KEY_SELECTED_PLATFORMS = "selected_platforms"
     }
 }

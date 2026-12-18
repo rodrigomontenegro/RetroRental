@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.rodrigomontenegro.retrorental.ui.main.MainExperience
 import com.rodrigomontenegro.retrorental.ui.onboarding.OnboardingPage
 import com.rodrigomontenegro.retrorental.ui.onboarding.OnboardingScreen
 
@@ -23,43 +24,57 @@ fun RetroRentalApp(viewModel: RetroRentalViewModel = viewModel()) {
     val currentPage = state.onboardingPage.coerceIn(0, pages.lastIndex)
 
     Surface(modifier = Modifier.fillMaxSize()) {
-        AnimatedContent(
-            targetState = currentPage,
-            transitionSpec = {
-                val direction = if (targetState > initialState) {
-                    AnimatedContentTransitionScope.SlideDirection.Left
-                } else {
-                    AnimatedContentTransitionScope.SlideDirection.Right
-                }
-                (slideIntoContainer(direction, tween(280)) + fadeIn(tween(180)))
-                    .togetherWith(slideOutOfContainer(direction, tween(280)) + fadeOut(tween(140)))
-            },
-            label = "onboarding-page",
-        ) { pageIndex ->
-            OnboardingScreen(
-                page = pages[pageIndex],
-                pageNumber = pageIndex + 1,
-                pageCount = pages.size,
-                selectedPlatformIds = state.selectedPlatformIds,
-                folderUris = state.folderUris,
+        if (state.onboardingComplete) {
+            MainExperience(
+                games = state.libraryGames,
+                rentalState = state.rentalState,
                 scanSummary = state.scanSummary,
-                pendingConflicts = state.pendingConflicts,
-                reviewedConflictCount = state.reviewedConflictCount,
-                installedEmulators = state.installedEmulators,
-                launchableApps = state.launchableApps,
-                selectedPlayerIds = state.selectedPlayerIds,
-                sampleRomUris = state.sampleRomUris,
-                launchMessage = state.launchMessage,
-                onTogglePlatform = viewModel::togglePlatform,
-                onFolderSelected = viewModel::addFolder,
-                onRemoveFolder = viewModel::removeFolder,
-                onResolveConflict = viewModel::resolveConflict,
-                onSelectPlayer = viewModel::selectPlayer,
-                onTestPlayer = viewModel::testPlayer,
+                message = state.storeMessage,
+                onRent = viewModel::rentGame,
+                onPlay = viewModel::playGame,
+                onReturn = viewModel::returnGame,
                 onRescan = viewModel::rescanLibrary,
-                onBack = { viewModel.setOnboardingPage(pageIndex - 1) },
-                onNext = { viewModel.setOnboardingPage(pageIndex + 1) },
             )
+        } else {
+            AnimatedContent(
+                targetState = currentPage,
+                transitionSpec = {
+                    val direction = if (targetState > initialState) {
+                        AnimatedContentTransitionScope.SlideDirection.Left
+                    } else {
+                        AnimatedContentTransitionScope.SlideDirection.Right
+                    }
+                    (slideIntoContainer(direction, tween(280)) + fadeIn(tween(180)))
+                        .togetherWith(slideOutOfContainer(direction, tween(280)) + fadeOut(tween(140)))
+                },
+                label = "onboarding-page",
+            ) { pageIndex ->
+                OnboardingScreen(
+                    page = pages[pageIndex],
+                    pageNumber = pageIndex + 1,
+                    pageCount = pages.size,
+                    selectedPlatformIds = state.selectedPlatformIds,
+                    folderUris = state.folderUris,
+                    scanSummary = state.scanSummary,
+                    pendingConflicts = state.pendingConflicts,
+                    reviewedConflictCount = state.reviewedConflictCount,
+                    installedEmulators = state.installedEmulators,
+                    launchableApps = state.launchableApps,
+                    selectedPlayerIds = state.selectedPlayerIds,
+                    sampleRomUris = state.sampleRomUris,
+                    launchMessage = state.launchMessage,
+                    onTogglePlatform = viewModel::togglePlatform,
+                    onFolderSelected = viewModel::addFolder,
+                    onRemoveFolder = viewModel::removeFolder,
+                    onResolveConflict = viewModel::resolveConflict,
+                    onSelectPlayer = viewModel::selectPlayer,
+                    onTestPlayer = viewModel::testPlayer,
+                    onRescan = viewModel::rescanLibrary,
+                    onBack = { viewModel.setOnboardingPage(pageIndex - 1) },
+                    onNext = { viewModel.setOnboardingPage(pageIndex + 1) },
+                    onFinish = viewModel::completeOnboarding,
+                )
+            }
         }
     }
 }
