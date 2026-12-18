@@ -46,12 +46,14 @@ import com.rodrigomontenegro.retrorental.data.metadata.GameMetadata
 import com.rodrigomontenegro.retrorental.data.player.EmulatorDefinition
 import com.rodrigomontenegro.retrorental.data.player.InstalledAppInfo
 import com.rodrigomontenegro.retrorental.data.store.LibraryGame
+import com.rodrigomontenegro.retrorental.data.theme.ThemeDefinition
 import com.rodrigomontenegro.retrorental.domain.InitialPlatforms
 import com.rodrigomontenegro.retrorental.domain.RentalSettings
 import com.rodrigomontenegro.retrorental.domain.RentalStoreState
 import com.rodrigomontenegro.retrorental.domain.ReturnOutcome
 import com.rodrigomontenegro.retrorental.domain.RomConflict
 import com.rodrigomontenegro.retrorental.domain.RomResolution
+import com.rodrigomontenegro.retrorental.ui.theme.ThemeSettings
 
 private enum class MainSection { Rentals, Store, Library, Settings }
 
@@ -72,6 +74,8 @@ fun MainExperience(
     selectedPlayerIds: Map<String, String>,
     launchMessage: String?,
     retroAchievements: RetroAchievementsUiState,
+    themes: List<ThemeDefinition>,
+    selectedTheme: ThemeDefinition,
     message: String?,
     onRent: (String) -> Unit,
     onPlay: (String) -> Unit,
@@ -87,6 +91,20 @@ fun MainExperience(
     onTestPlayer: (String) -> Unit,
     onConnectRetroAchievements: (String, String) -> Unit,
     onDisconnectRetroAchievements: () -> Unit,
+    onSelectTheme: (String) -> Unit,
+    onImportTheme: (Uri) -> Unit,
+    onExportTheme: (Uri) -> Unit,
+    onCreateTheme: (
+        String,
+        String,
+        String,
+        String,
+        String,
+        String,
+        String,
+        String,
+        String,
+    ) -> Unit,
 ) {
     var section by remember { mutableStateOf(MainSection.Rentals) }
     var returningGame by remember { mutableStateOf<LibraryGame?>(null) }
@@ -219,9 +237,15 @@ fun MainExperience(
                 MainSection.Settings -> SettingsPage(
                     settings = rentalSettings,
                     retroAchievements = retroAchievements,
+                    themes = themes,
+                    selectedTheme = selectedTheme,
                     onUpdate = onUpdateSettings,
                     onConnectRetroAchievements = onConnectRetroAchievements,
                     onDisconnectRetroAchievements = onDisconnectRetroAchievements,
+                    onSelectTheme = onSelectTheme,
+                    onImportTheme = onImportTheme,
+                    onExportTheme = onExportTheme,
+                    onCreateTheme = onCreateTheme,
                 )
             }
         }
@@ -423,9 +447,25 @@ private fun SectionButton(
 private fun SettingsPage(
     settings: RentalSettings,
     retroAchievements: RetroAchievementsUiState,
+    themes: List<ThemeDefinition>,
+    selectedTheme: ThemeDefinition,
     onUpdate: (RentalSettings) -> Unit,
     onConnectRetroAchievements: (String, String) -> Unit,
     onDisconnectRetroAchievements: () -> Unit,
+    onSelectTheme: (String) -> Unit,
+    onImportTheme: (Uri) -> Unit,
+    onExportTheme: (Uri) -> Unit,
+    onCreateTheme: (
+        String,
+        String,
+        String,
+        String,
+        String,
+        String,
+        String,
+        String,
+        String,
+    ) -> Unit,
 ) {
     var raUsername by rememberSaveable(retroAchievements.username) {
         mutableStateOf(retroAchievements.username)
@@ -575,6 +615,16 @@ private fun SettingsPage(
                     Text(if (retroAchievements.isChecking) "Comprobando…" else "Conectar cuenta")
                 }
             }
+        }
+        item {
+            ThemeSettings(
+                themes = themes,
+                selectedTheme = selectedTheme,
+                onSelect = onSelectTheme,
+                onImport = onImportTheme,
+                onExport = onExportTheme,
+                onCreate = onCreateTheme,
+            )
         }
     }
 }

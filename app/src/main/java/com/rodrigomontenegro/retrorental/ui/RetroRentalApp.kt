@@ -16,6 +16,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.rodrigomontenegro.retrorental.ui.main.MainExperience
 import com.rodrigomontenegro.retrorental.ui.onboarding.OnboardingPage
 import com.rodrigomontenegro.retrorental.ui.onboarding.OnboardingScreen
+import com.rodrigomontenegro.retrorental.ui.theme.RetroRentalTheme
 
 @Composable
 fun RetroRentalApp(viewModel: RetroRentalViewModel = viewModel()) {
@@ -23,7 +24,8 @@ fun RetroRentalApp(viewModel: RetroRentalViewModel = viewModel()) {
     val pages = OnboardingPage.entries
     val currentPage = state.onboardingPage.coerceIn(0, pages.lastIndex)
 
-    Surface(modifier = Modifier.fillMaxSize()) {
+    RetroRentalTheme(theme = state.selectedTheme) {
+        Surface(modifier = Modifier.fillMaxSize()) {
         if (state.onboardingComplete) {
             MainExperience(
                 games = state.libraryGames,
@@ -41,6 +43,8 @@ fun RetroRentalApp(viewModel: RetroRentalViewModel = viewModel()) {
                 selectedPlayerIds = state.selectedPlayerIds,
                 launchMessage = state.launchMessage,
                 retroAchievements = state.retroAchievements,
+                themes = state.themes,
+                selectedTheme = state.selectedTheme,
                 message = state.storeMessage,
                 onRent = viewModel::rentGame,
                 onPlay = viewModel::playGame,
@@ -56,6 +60,10 @@ fun RetroRentalApp(viewModel: RetroRentalViewModel = viewModel()) {
                 onTestPlayer = viewModel::testPlayer,
                 onConnectRetroAchievements = viewModel::connectRetroAchievements,
                 onDisconnectRetroAchievements = viewModel::disconnectRetroAchievements,
+                onSelectTheme = viewModel::selectTheme,
+                onImportTheme = viewModel::importTheme,
+                onExportTheme = viewModel::exportSelectedTheme,
+                onCreateTheme = viewModel::createTheme,
             )
         } else {
             AnimatedContent(
@@ -97,6 +105,7 @@ fun RetroRentalApp(viewModel: RetroRentalViewModel = viewModel()) {
                     onFinish = viewModel::completeOnboarding,
                 )
             }
+        }
         }
     }
 }
