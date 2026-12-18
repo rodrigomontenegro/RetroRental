@@ -57,7 +57,7 @@ data class RomResolution(
 )
 
 object RomNameParser {
-    private val tagRegex = Regex("""[(]([^)]*)[)]|[[]([^]]*)[]]""")
+    private val tagRegex = Regex("""\(([^)]*)\)|\[([^]]*)\]""")
     private val revisionRegex = Regex("rev[ ._-]*([a-z0-9.]+)")
     private val versionRegex = Regex("(^|[ _-])v([0-9][a-z0-9.]*)")
 
