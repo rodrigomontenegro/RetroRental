@@ -34,11 +34,15 @@ class RomHashService(private val context: Context) {
             val cached = previousByIdentity[file.identity]
                 ?.takeIf { it.fingerprint == file.fingerprint }
                 ?.sha1
-            file.copy(sha1 = cached ?: sha1(file.uri))
+            file.copy(sha1 = cached ?: sha1Blocking(file.uri))
         }
     }
 
-    private fun sha1(uri: String): String? = runCatching {
+    suspend fun sha1(uri: String): String? = withContext(Dispatchers.IO) {
+        sha1Blocking(uri)
+    }
+
+    private fun sha1Blocking(uri: String): String? = runCatching {
         val digest = MessageDigest.getInstance("SHA-1")
         context.contentResolver.openInputStream(Uri.parse(uri)).use { input ->
             requireNotNull(input)

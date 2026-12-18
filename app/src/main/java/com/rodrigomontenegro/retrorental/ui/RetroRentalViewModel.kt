@@ -17,6 +17,7 @@ import com.rodrigomontenegro.retrorental.data.library.RomHashService
 import com.rodrigomontenegro.retrorental.data.library.RomReviewStore
 import com.rodrigomontenegro.retrorental.data.metadata.GameMetadata
 import com.rodrigomontenegro.retrorental.data.metadata.MetadataCacheStore
+import com.rodrigomontenegro.retrorental.data.metadata.MetadataProxyClient
 import com.rodrigomontenegro.retrorental.data.player.EmulatorDefinition
 import com.rodrigomontenegro.retrorental.data.player.EmulatorDiscovery
 import com.rodrigomontenegro.retrorental.data.player.EmulatorLaunchResult
@@ -89,6 +90,7 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
     private val rentalEngine = RentalEngine()
     private val rentalSettingsStore = RentalSettingsStore(application)
     private val metadataCacheStore = MetadataCacheStore(application)
+    private val metadataProxyClient = MetadataProxyClient()
     private val metadataRequestPlanner = MetadataRequestPlanner()
     private val retroAchievementsClient = RetroAchievementsClient()
     private val retroAchievementsCredentialsStore =
@@ -514,6 +516,35 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
                     metadataRequestIds = metadataRequestIds,
                 )
             }
+            refreshVisibleMetadata(libraryGames, metadataRequestIds, cachedMetadata)
+        }
+    }
+
+    private suspend fun refreshVisibleMetadata(
+        games: List<LibraryGame>,
+        requestIds: List<String>,
+        cached: Map<String, GameMetadata>,
+    ) {
+        if (!metadataProxyClient.isConfigured || requestIds.isEmpty()) return
+        val gamesById = games.associateBy { it.id }
+        val updated = cached.toMutableMap()
+
+        requestIds.forEach { gameId ->
+            val game = gamesById[gameId] ?: return@forEach
+            val sha1 = game.preferredRomSha1 ?: hashService.sha1(game.preferredRomUri)
+            if (sha1 == null) return@forEach
+
+            metadataProxyClient.fetch(game, sha1)
+                .onSuccess { metadata ->
+                    updated[gameId] = metadata
+                    metadataCacheStore.save(updated.values)
+                    _state.update {
+                        it.copy(
+                            metadataByGameId = updated.toMap(),
+                            metadataRequestIds = it.metadataRequestIds - gameId,
+                        )
+                    }
+                }
         }
     }
 
