@@ -24,12 +24,14 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,12 +40,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rodrigomontenegro.retrorental.data.library.LibraryScanSummary
 import com.rodrigomontenegro.retrorental.domain.InitialPlatforms
+import com.rodrigomontenegro.retrorental.domain.RomConflict
+import com.rodrigomontenegro.retrorental.domain.RomConflictType
+import com.rodrigomontenegro.retrorental.domain.RomResolution
+import com.rodrigomontenegro.retrorental.domain.RomResolutionKind
 import com.rodrigomontenegro.retrorental.domain.ShelfRules
 
 enum class OnboardingPage {
     Welcome,
     Platforms,
     RomFolders,
+    RomReview,
     RentalRules,
     Ready,
 }
@@ -56,9 +63,12 @@ fun OnboardingScreen(
     selectedPlatformIds: Set<String>,
     folderUris: Map<String, Set<String>>,
     scanSummary: LibraryScanSummary,
+    pendingConflicts: List<RomConflict>,
+    reviewedConflictCount: Int,
     onTogglePlatform: (String) -> Unit,
     onFolderSelected: (String, Uri) -> Unit,
     onRemoveFolder: (String, String) -> Unit,
+    onResolveConflict: (String, RomResolution) -> Unit,
     onRescan: () -> Unit,
     onBack: () -> Unit,
     onNext: () -> Unit,
@@ -98,8 +108,14 @@ fun OnboardingScreen(
                     onRemoveFolder = onRemoveFolder,
                     onRescan = onRescan,
                 )
+                OnboardingPage.RomReview -> RomReviewPage(
+                    scanSummary = scanSummary,
+                    conflicts = pendingConflicts,
+                    reviewedConflictCount = reviewedConflictCount,
+                    onResolve = onResolveConflict,
+                )
                 OnboardingPage.RentalRules -> RentalRulesPage()
-                OnboardingPage.Ready -> ReadyPage(scanSummary)
+                OnboardingPage.Ready -> ReadyPage(scanSummary, pendingConflicts.size)
             }
         }
 
@@ -285,9 +301,7 @@ private fun RomFoldersPage(
             }
         }
 
-        item {
-            ScanSummaryCard(scanSummary)
-        }
+        item { ScanSummaryCard(scanSummary) }
         item {
             OutlinedButton(
                 onClick = onRescan,
@@ -298,6 +312,188 @@ private fun RomFoldersPage(
             }
         }
     }
+}
+
+@Composable
+private fun RomReviewPage(
+    scanSummary: LibraryScanSummary,
+    conflicts: List<RomConflict>,
+    reviewedConflictCount: Int,
+    onResolve: (String, RomResolution) -> Unit,
+) {
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        item {
+            Text(
+                text = "Revisar versiones",
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                text = "La app sólo propone coincidencias. Vos decidís si son versiones, juegos distintos o archivos que deben ignorarse.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 6.dp, bottom = 10.dp),
+            )
+        }
+
+        if (scanSummary.isScanning) {
+            item { NoticeCard("Analizando posibles coincidencias y duplicados…") }
+        } else if (conflicts.isEmpty()) {
+            item {
+                NoticeCard(
+                    if (reviewedConflictCount > 0) {
+                        "No quedan conflictos pendientes. " + reviewedConflictCount + " ya fueron revisados."
+                    } else {
+                        "No se encontraron posibles duplicados o versiones."
+                    },
+                )
+            }
+        } else {
+            item {
+                NoticeCard(
+                    conflicts.size.toString() + " grupos necesitan revisión. " +
+                        "Podés continuar y resolverlos más adelante.",
+                )
+            }
+            items(conflicts, key = { it.id }) { conflict ->
+                ConflictCard(conflict = conflict, onResolve = onResolve)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ConflictCard(
+    conflict: RomConflict,
+    onResolve: (String, RomResolution) -> Unit,
+) {
+    var preferredId by rememberSaveable(conflict.id) {
+        mutableStateOf(conflict.files.first().descriptor.id)
+    }
+
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+        ),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = conflict.files.first().metadata.displayTitle,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                text = conflictTypeLabel(conflict.type),
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.labelLarge,
+            )
+
+            conflict.files.forEach { file ->
+                Surface(
+                    color = MaterialTheme.colorScheme.surface,
+                    shape = MaterialTheme.shapes.small,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(file.descriptor.fileName, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            text = metadataLine(file),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(
+                                selected = preferredId == file.descriptor.id,
+                                onClick = { preferredId = file.descriptor.id },
+                            )
+                            Text("Versión preferida")
+                            Spacer(modifier = Modifier.weight(1f))
+                            OutlinedButton(
+                                onClick = {
+                                    onResolve(
+                                        conflict.id,
+                                        RomResolution(
+                                            RomResolutionKind.KeepOnly,
+                                            file.descriptor.id,
+                                        ),
+                                    )
+                                },
+                            ) {
+                                Text("Usar sólo esta")
+                            }
+                        }
+                    }
+                }
+            }
+
+            Button(
+                onClick = {
+                    onResolve(
+                        conflict.id,
+                        RomResolution(RomResolutionKind.GroupAsVersions, preferredId),
+                    )
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Conservar como versiones")
+            }
+            OutlinedButton(
+                onClick = {
+                    onResolve(
+                        conflict.id,
+                        RomResolution(RomResolutionKind.TreatSeparately),
+                    )
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Son juegos diferentes")
+            }
+            OutlinedButton(
+                onClick = {
+                    onResolve(
+                        conflict.id,
+                        RomResolution(RomResolutionKind.ReviewLater),
+                    )
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Resolver más adelante")
+            }
+        }
+    }
+}
+
+private fun metadataLine(file: com.rodrigomontenegro.retrorental.domain.RomReviewFile): String {
+    val parts = mutableListOf<String>()
+    file.metadata.region?.let { parts += it }
+    file.metadata.revision?.let { parts += "Rev. " + it }
+    if (file.metadata.languages.isNotEmpty()) parts += file.metadata.languages.joinToString()
+    if (file.metadata.modificationTags.isNotEmpty()) parts += file.metadata.modificationTags.joinToString()
+    parts += formatSize(file.descriptor.size)
+    if (file.descriptor.sha1 != null) parts += "hash verificado"
+    return parts.joinToString(" · ")
+}
+
+private fun formatSize(bytes: Long): String = when {
+    bytes >= 1024L * 1024L * 1024L -> String.format("%.2f GB", bytes / (1024.0 * 1024.0 * 1024.0))
+    bytes >= 1024L * 1024L -> String.format("%.1f MB", bytes / (1024.0 * 1024.0))
+    bytes >= 1024L -> String.format("%.1f KB", bytes / 1024.0)
+    else -> bytes.toString() + " B"
+}
+
+private fun conflictTypeLabel(type: RomConflictType): String = when (type) {
+    RomConflictType.ExactDuplicate -> "Duplicado exacto"
+    RomConflictType.PossibleModification -> "Posible hack, mod o traducción"
+    RomConflictType.RegionalOrRevisionVariant -> "Variantes regionales o revisiones"
+    RomConflictType.PossibleDuplicate -> "Posible duplicado"
 }
 
 @Composable
@@ -342,7 +538,10 @@ private fun RentalRulesPage() {
 }
 
 @Composable
-private fun ReadyPage(scanSummary: LibraryScanSummary) {
+private fun ReadyPage(
+    scanSummary: LibraryScanSummary,
+    pendingConflictCount: Int,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Text(
             text = "La biblioteca está preparada",
@@ -351,12 +550,18 @@ private fun ReadyPage(scanSummary: LibraryScanSummary) {
         )
         Text(
             text = scanSummary.totalFiles.toString() +
-                " archivos están listos para la siguiente etapa: identificación y revisión de versiones.",
+                " archivos están listos para la siguiente etapa.",
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (pendingConflictCount > 0) {
+            NoticeCard(
+                pendingConflictCount.toString() +
+                    " coincidencias quedaron pendientes y no participarán hasta revisarlas.",
+            )
+        }
         NoticeCard("La selección será reproducible y priorizará juegos nunca ofrecidos.")
-        NoticeCard("Las variantes del mismo juego no podrán ocupar dos lugares por accidente.")
+        NoticeCard("Las variantes agrupadas ocuparán un solo lugar en la tienda.")
         NoticeCard("El scraping se hará sólo para candidatos y juegos visibles.")
     }
 }
