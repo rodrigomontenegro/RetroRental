@@ -33,6 +33,7 @@ fun RetroRentalApp(viewModel: RetroRentalViewModel = viewModel()) {
                 metadataQueuedCount = state.metadataRequestIds.size,
                 rentalSettings = state.rentalSettings,
                 rentalsThisVisit = state.rentalsThisVisit,
+                pendingConflicts = state.pendingConflicts,
                 message = state.storeMessage,
                 onRent = viewModel::rentGame,
                 onPlay = viewModel::playGame,
@@ -40,6 +41,7 @@ fun RetroRentalApp(viewModel: RetroRentalViewModel = viewModel()) {
                 onRescan = viewModel::rescanLibrary,
                 onStartStoreVisit = viewModel::startStoreVisit,
                 onUpdateSettings = viewModel::updateRentalSettings,
+                onResolveConflict = viewModel::resolveConflict,
             )
         } else {
             AnimatedContent(
