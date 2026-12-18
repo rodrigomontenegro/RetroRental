@@ -31,11 +31,15 @@ fun RetroRentalApp(viewModel: RetroRentalViewModel = viewModel()) {
                 scanSummary = state.scanSummary,
                 metadataByGameId = state.metadataByGameId,
                 metadataQueuedCount = state.metadataRequestIds.size,
+                rentalSettings = state.rentalSettings,
+                rentalsThisVisit = state.rentalsThisVisit,
                 message = state.storeMessage,
                 onRent = viewModel::rentGame,
                 onPlay = viewModel::playGame,
                 onReturn = viewModel::returnGame,
                 onRescan = viewModel::rescanLibrary,
+                onStartStoreVisit = viewModel::startStoreVisit,
+                onUpdateSettings = viewModel::updateRentalSettings,
             )
         } else {
             AnimatedContent(

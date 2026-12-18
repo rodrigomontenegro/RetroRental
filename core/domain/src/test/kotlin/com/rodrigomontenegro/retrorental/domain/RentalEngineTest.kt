@@ -106,4 +106,22 @@ class RentalEngineTest {
                 franchise = "Series $index",
             )
         }
+
+    @Test
+    fun abandonedCooldownUsesConfiguredCycles() {
+        val returned = engine.returnGame(
+            state = RentalStoreState(
+                cycle = 8,
+                stockGameIds = listOf("game"),
+                activeRentals = listOf(ActiveRental("game", 1)),
+            ),
+            gameId = "game",
+            outcome = ReturnOutcome.Abandoned,
+            nowMillis = 2,
+            abandonedCooldownCycles = 2,
+        )
+
+        assertEquals(10L, returned.progress.getValue("game").abandonedUntilCycle)
+    }
+
 }

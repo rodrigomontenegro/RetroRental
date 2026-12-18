@@ -129,7 +129,9 @@ class RentalEngine(
         gameId: String,
         outcome: ReturnOutcome,
         nowMillis: Long,
+        abandonedCooldownCycles: Int = 4,
     ): RentalStoreState {
+        require(abandonedCooldownCycles >= 0)
         val rental = state.activeRentals.firstOrNull { it.gameId == gameId } ?: return state
         val cycle = state.cycle ?: 0L
         val previous = state.progress[gameId] ?: GameProgress()
@@ -139,7 +141,7 @@ class RentalEngine(
                 abandonedUntilCycle = null,
             )
             ReturnOutcome.Abandoned -> previous.copy(
-                abandonedUntilCycle = cycle + 4,
+                abandonedUntilCycle = cycle + abandonedCooldownCycles,
             )
             ReturnOutcome.Unfinished -> previous
         }
