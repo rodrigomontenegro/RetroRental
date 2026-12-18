@@ -21,6 +21,7 @@ import com.rodrigomontenegro.retrorental.data.player.EmulatorPreferences
 import com.rodrigomontenegro.retrorental.data.player.InstalledAppInfo
 import com.rodrigomontenegro.retrorental.data.store.LibraryGame
 import com.rodrigomontenegro.retrorental.data.store.LibraryGameBuilder
+import com.rodrigomontenegro.retrorental.data.store.RentalSettingsStore
 import com.rodrigomontenegro.retrorental.data.store.RentalStateStore
 import com.rodrigomontenegro.retrorental.domain.CachedMetadataStatus
 import com.rodrigomontenegro.retrorental.domain.InitialPlatforms
@@ -28,13 +29,13 @@ import com.rodrigomontenegro.retrorental.domain.MetadataRequestPlanner
 import com.rodrigomontenegro.retrorental.domain.RentResult
 import com.rodrigomontenegro.retrorental.domain.RentalEngine
 import com.rodrigomontenegro.retrorental.domain.RentalGame
+import com.rodrigomontenegro.retrorental.domain.RentalSettings
 import com.rodrigomontenegro.retrorental.domain.RentalStoreState
 import com.rodrigomontenegro.retrorental.domain.ReturnOutcome
 import com.rodrigomontenegro.retrorental.domain.RomConflict
 import com.rodrigomontenegro.retrorental.domain.RomConflictDetector
 import com.rodrigomontenegro.retrorental.domain.RomDescriptor
 import com.rodrigomontenegro.retrorental.domain.RomResolution
-import com.rodrigomontenegro.retrorental.domain.ShelfRules
 import java.time.LocalDate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -59,6 +60,8 @@ data class RetroRentalUiState(
     val storeMessage: String? = null,
     val metadataByGameId: Map<String, GameMetadata> = emptyMap(),
     val metadataRequestIds: List<String> = emptyList(),
+    val rentalSettings: RentalSettings = RentalSettings(),
+    val rentalsThisVisit: Int = 0,
 )
 
 class RetroRentalViewModel(application: Application) : AndroidViewModel(application) {
@@ -74,15 +77,17 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
     private val libraryGameBuilder = LibraryGameBuilder()
     private val rentalStateStore = RentalStateStore(application)
     private val rentalEngine = RentalEngine()
-    private val rentalRules = ShelfRules()
+    private val rentalSettingsStore = RentalSettingsStore(application)
     private val metadataCacheStore = MetadataCacheStore(application)
     private val metadataRequestPlanner = MetadataRequestPlanner()
 
     private val initialSelectedPlatforms = preferences.selectedPlatformIds()
+    private val initialRentalSettings = rentalSettingsStore.load()
     private val _state = MutableStateFlow(
         RetroRentalUiState(
             onboardingPage = preferences.onboardingPage().coerceIn(0, 6),
             onboardingComplete = preferences.onboardingComplete(),
+            rentalSettings = initialRentalSettings,
             selectedPlatformIds = initialSelectedPlatforms,
             folderUris = InitialPlatforms.all.associate { platform ->
                 platform.id to preferences.folderUris(platform.id)
@@ -175,14 +180,40 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
         _state.update { it.copy(launchMessage = message) }
     }
 
+    fun startStoreVisit() {
+        _state.update { it.copy(rentalsThisVisit = 0, storeMessage = null) }
+    }
+
+    fun updateRentalSettings(settings: RentalSettings) {
+        val safe = settings.normalized()
+        rentalSettingsStore.save(safe)
+        _state.update { it.copy(rentalSettings = safe, storeMessage = "Reglas actualizadas") }
+
+        viewModelScope.launch {
+            val invalidated = _state.value.rentalState.copy(cycle = null)
+            rentalStateStore.save(invalidated)
+            val refreshed = prepareStore(
+                games = _state.value.libraryGames,
+                metadataByGameId = _state.value.metadataByGameId,
+            )
+            _state.update { it.copy(rentalState = refreshed) }
+        }
+    }
+
     fun rentGame(gameId: String) {
+        val current = _state.value
+        if (current.rentalsThisVisit >= current.rentalSettings.maxRentalsPerVisit) {
+            _state.update { it.copy(storeMessage = "Se alcanzó el límite de esta visita") }
+            return
+        }
+
         viewModelScope.launch {
             when (
                 val result = rentalEngine.rent(
                     state = _state.value.rentalState,
                     gameId = gameId,
                     nowMillis = System.currentTimeMillis(),
-                    maxActiveRentals = rentalRules.maxActiveRentals,
+                    maxActiveRentals = _state.value.rentalSettings.maxActiveRentals,
                 )
             ) {
                 is RentResult.Rejected -> {
@@ -193,6 +224,7 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
                     _state.update {
                         it.copy(
                             rentalState = result.state,
+                            rentalsThisVisit = it.rentalsThisVisit + 1,
                             storeMessage = "Juego alquilado",
                         )
                     }
@@ -208,6 +240,7 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
                 gameId = gameId,
                 outcome = outcome,
                 nowMillis = System.currentTimeMillis(),
+                abandonedCooldownCycles = _state.value.rentalSettings.abandonedCooldownCycles,
             )
             rentalStateStore.save(updated)
             _state.update {
@@ -215,7 +248,7 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
                     rentalState = updated,
                     storeMessage = when (outcome) {
                         ReturnOutcome.Completed -> "Marcado como terminado y devuelto"
-                        ReturnOutcome.Abandoned -> "Devuelto; podrá reaparecer en cuatro semanas"
+                        ReturnOutcome.Abandoned -> "Devuelto; podrá reaparecer después del plazo configurado"
                         ReturnOutcome.Unfinished -> "Devuelto sin terminar"
                     },
                 )
@@ -333,7 +366,8 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
             stockGameIds = persisted.stockGameIds.filter { it in availableIds },
             activeRentals = persisted.activeRentals.filter { it.gameId in availableIds },
         )
-        val cycle = LocalDate.now().toEpochDay() / 7L
+        val settings = _state.value.rentalSettings
+        val cycle = LocalDate.now().toEpochDay() / settings.refreshEveryDays.toLong()
         val current = rentalEngine.ensureCurrentStock(
             state = sanitized,
             games = games.map { game ->
@@ -345,7 +379,7 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
                     franchise = metadataByGameId[game.id]?.franchise,
                 )
             },
-            rules = rentalRules,
+            rules = settings.shelfRules(),
             cycle = cycle,
             seed = cycle xor 0x52454E54L,
         )

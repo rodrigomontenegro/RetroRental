@@ -40,10 +40,11 @@ import com.rodrigomontenegro.retrorental.data.library.LibraryScanSummary
 import com.rodrigomontenegro.retrorental.data.metadata.GameMetadata
 import com.rodrigomontenegro.retrorental.data.store.LibraryGame
 import com.rodrigomontenegro.retrorental.domain.InitialPlatforms
+import com.rodrigomontenegro.retrorental.domain.RentalSettings
 import com.rodrigomontenegro.retrorental.domain.RentalStoreState
 import com.rodrigomontenegro.retrorental.domain.ReturnOutcome
 
-private enum class MainSection { Rentals, Store }
+private enum class MainSection { Rentals, Store, Settings }
 
 @Composable
 fun MainExperience(
@@ -52,11 +53,15 @@ fun MainExperience(
     scanSummary: LibraryScanSummary,
     metadataByGameId: Map<String, GameMetadata>,
     metadataQueuedCount: Int,
+    rentalSettings: RentalSettings,
+    rentalsThisVisit: Int,
     message: String?,
     onRent: (String) -> Unit,
     onPlay: (String) -> Unit,
     onReturn: (String, ReturnOutcome) -> Unit,
     onRescan: () -> Unit,
+    onStartStoreVisit: () -> Unit,
+    onUpdateSettings: (RentalSettings) -> Unit,
 ) {
     var section by remember { mutableStateOf(MainSection.Rentals) }
     var returningGame by remember { mutableStateOf<LibraryGame?>(null) }
@@ -82,7 +87,11 @@ fun MainExperience(
                     fontWeight = FontWeight.Black,
                 )
                 Text(
-                    if (section == MainSection.Rentals) "Mis alquileres" else "Mostrador semanal",
+                    when (section) {
+                        MainSection.Rentals -> "Mis alquileres"
+                        MainSection.Store -> "Mostrador"
+                        MainSection.Settings -> "Reglas del videoclub"
+                    },
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                 )
@@ -93,14 +102,25 @@ fun MainExperience(
         }
 
         Spacer(Modifier.height(14.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (section == MainSection.Rentals) {
-                Button(onClick = {}) { Text("En casa") }
-                OutlinedButton(onClick = { section = MainSection.Store }) { Text("Tienda") }
-            } else {
-                OutlinedButton(onClick = { section = MainSection.Rentals }) { Text("En casa") }
-                Button(onClick = {}) { Text("Tienda") }
-            }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SectionButton(
+                label = "En casa",
+                selected = section == MainSection.Rentals,
+                onClick = { section = MainSection.Rentals },
+            )
+            SectionButton(
+                label = "Tienda",
+                selected = section == MainSection.Store,
+                onClick = {
+                    onStartStoreVisit()
+                    section = MainSection.Store
+                },
+            )
+            SectionButton(
+                label = "Reglas",
+                selected = section == MainSection.Settings,
+                onClick = { section = MainSection.Settings },
+            )
         }
 
         if (metadataQueuedCount > 0) {
@@ -143,14 +163,22 @@ fun MainExperience(
                     activeIds = rentalState.activeRentals.mapTo(mutableSetOf()) { it.gameId },
                     gamesById = gamesById,
                     metadataByGameId = metadataByGameId,
+                    maxActiveRentals = rentalSettings.maxActiveRentals,
+                    rentalsRemainingThisVisit =
+                        (rentalSettings.maxRentalsPerVisit - rentalsThisVisit).coerceAtLeast(0),
                     onRent = onRent,
+                )
+                MainSection.Settings -> SettingsPage(
+                    settings = rentalSettings,
+                    onUpdate = onUpdateSettings,
                 )
             }
         }
 
         HorizontalDivider()
         Text(
-            text = rentalState.activeRentals.size.toString() + " de 3 juegos alquilados",
+            text = rentalState.activeRentals.size.toString() + " de " +
+                rentalSettings.maxActiveRentals + " juegos alquilados",
             modifier = Modifier.padding(top = 10.dp),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.labelLarge,
@@ -205,6 +233,8 @@ private fun StorePage(
     activeIds: Set<String>,
     gamesById: Map<String, LibraryGame>,
     metadataByGameId: Map<String, GameMetadata>,
+    maxActiveRentals: Int,
+    rentalsRemainingThisVisit: Int,
     onRent: (String) -> Unit,
 ) {
     val stock = stockIds.mapNotNull(gamesById::get)
@@ -225,7 +255,9 @@ private fun StorePage(
             GameCard(game, metadataByGameId[game.id]) {
                 Button(
                     onClick = { onRent(game.id) },
-                    enabled = !rented && activeIds.size < 3,
+                    enabled = !rented &&
+                        activeIds.size < maxActiveRentals &&
+                        rentalsRemainingThisVisit > 0,
                 ) {
                     Text(if (rented) "Alquilado" else "Alquilar")
                 }
@@ -321,4 +353,126 @@ private fun ReturnDialog(
             TextButton(onClick = onDismiss) { Text("Cancelar") }
         },
     )
+}
+
+@Composable
+private fun SectionButton(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    if (selected) {
+        Button(onClick = onClick) { Text(label) }
+    } else {
+        OutlinedButton(onClick = onClick) { Text(label) }
+    }
+}
+
+@Composable
+private fun SettingsPage(
+    settings: RentalSettings,
+    onUpdate: (RentalSettings) -> Unit,
+) {
+    LazyColumn(
+        modifier = Modifier.padding(top = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        item {
+            Text(
+                "Los cambios regeneran el mostrador actual.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 10.dp),
+            )
+        }
+        item {
+            SettingCounter(
+                "Juegos por consola",
+                settings.offeredPerPlatform,
+                1,
+                25,
+            ) { onUpdate(settings.copy(offeredPerPlatform = it)) }
+        }
+        item {
+            SettingCounter(
+                "Alquileres simultáneos",
+                settings.maxActiveRentals,
+                1,
+                10,
+            ) { onUpdate(settings.copy(maxActiveRentals = it)) }
+        }
+        item {
+            SettingCounter(
+                "Juegos por visita",
+                settings.maxRentalsPerVisit,
+                1,
+                10,
+            ) { onUpdate(settings.copy(maxRentalsPerVisit = it)) }
+        }
+        item {
+            SettingCounter(
+                "Renovación cada (días)",
+                settings.refreshEveryDays,
+                1,
+                365,
+            ) { onUpdate(settings.copy(refreshEveryDays = it)) }
+        }
+        item {
+            SettingCounter(
+                "Máximo del mismo género",
+                settings.maxSameGenrePerPlatform,
+                1,
+                10,
+            ) { onUpdate(settings.copy(maxSameGenrePerPlatform = it)) }
+        }
+        item {
+            SettingCounter(
+                "Máximo de la misma saga",
+                settings.maxSameFranchisePerPlatform,
+                1,
+                10,
+            ) { onUpdate(settings.copy(maxSameFranchisePerPlatform = it)) }
+        }
+        item {
+            SettingCounter(
+                "Espera al abandonar (renovaciones)",
+                settings.abandonedCooldownCycles,
+                0,
+                52,
+            ) { onUpdate(settings.copy(abandonedCooldownCycles = it)) }
+        }
+    }
+}
+
+@Composable
+private fun SettingCounter(
+    label: String,
+    value: Int,
+    minimum: Int,
+    maximum: Int,
+    onValueChange: (Int) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(label, modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+        OutlinedButton(
+            onClick = { onValueChange(value - 1) },
+            enabled = value > minimum,
+        ) { Text("−") }
+        Text(
+            value.toString(),
+            modifier = Modifier.padding(horizontal = 14.dp),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+        )
+        OutlinedButton(
+            onClick = { onValueChange(value + 1) },
+            enabled = value < maximum,
+        ) { Text("+") }
+    }
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 }
