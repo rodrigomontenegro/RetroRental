@@ -43,8 +43,10 @@ import com.rodrigomontenegro.retrorental.domain.InitialPlatforms
 import com.rodrigomontenegro.retrorental.domain.RentalSettings
 import com.rodrigomontenegro.retrorental.domain.RentalStoreState
 import com.rodrigomontenegro.retrorental.domain.ReturnOutcome
+import com.rodrigomontenegro.retrorental.domain.RomConflict
+import com.rodrigomontenegro.retrorental.domain.RomResolution
 
-private enum class MainSection { Rentals, Store, Settings }
+private enum class MainSection { Rentals, Store, Library, Settings }
 
 @Composable
 fun MainExperience(
@@ -55,6 +57,7 @@ fun MainExperience(
     metadataQueuedCount: Int,
     rentalSettings: RentalSettings,
     rentalsThisVisit: Int,
+    pendingConflicts: List<RomConflict>,
     message: String?,
     onRent: (String) -> Unit,
     onPlay: (String) -> Unit,
@@ -62,6 +65,7 @@ fun MainExperience(
     onRescan: () -> Unit,
     onStartStoreVisit: () -> Unit,
     onUpdateSettings: (RentalSettings) -> Unit,
+    onResolveConflict: (String, RomResolution) -> Unit,
 ) {
     var section by remember { mutableStateOf(MainSection.Rentals) }
     var returningGame by remember { mutableStateOf<LibraryGame?>(null) }
@@ -90,6 +94,7 @@ fun MainExperience(
                     when (section) {
                         MainSection.Rentals -> "Mis alquileres"
                         MainSection.Store -> "Mostrador"
+                        MainSection.Library -> "Biblioteca"
                         MainSection.Settings -> "Reglas del videoclub"
                     },
                     style = MaterialTheme.typography.headlineSmall,
@@ -115,6 +120,11 @@ fun MainExperience(
                     onStartStoreVisit()
                     section = MainSection.Store
                 },
+            )
+            SectionButton(
+                label = "Roms",
+                selected = section == MainSection.Library,
+                onClick = { section = MainSection.Library },
             )
             SectionButton(
                 label = "Reglas",
@@ -167,6 +177,12 @@ fun MainExperience(
                     rentalsRemainingThisVisit =
                         (rentalSettings.maxRentalsPerVisit - rentalsThisVisit).coerceAtLeast(0),
                     onRent = onRent,
+                )
+                MainSection.Library -> LibraryManagement(
+                    scanSummary = scanSummary,
+                    pendingConflicts = pendingConflicts,
+                    onRescan = onRescan,
+                    onResolve = onResolveConflict,
                 )
                 MainSection.Settings -> SettingsPage(
                     settings = rentalSettings,
