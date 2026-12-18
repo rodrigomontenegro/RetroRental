@@ -6,11 +6,13 @@ interface Env {
   APP_TOKEN: string;
   SOFTWARE_NAME: string;
   CACHE_SECONDS: string;
+  SCREEN_SCRAPER_SYSTEM_MAP: string;
   RATE_LIMITER: RateLimit;
 }
 
 interface MetadataRequest {
-  systemId: number;
+  platformId: string;
+  systemId?: number;
   romName: string;
   romSize: number;
   sha1?: string;
@@ -79,17 +81,20 @@ export default {
 function validate(value: unknown): MetadataRequest {
   if (!value || typeof value !== "object") throw new Error("Invalid JSON body");
   const raw = value as Record<string, unknown>;
-  const systemId = Number(raw.systemId);
+  const platformId = String(raw.platformId ?? "").trim();
+  const systemId = raw.systemId == null ? undefined : Number(raw.systemId);
   const romName = String(raw.romName ?? "").trim();
   const romSize = Number(raw.romSize);
 
-  if (!Number.isInteger(systemId) || systemId <= 0) {
+  if (!platformId || platformId.length > 80) throw new Error("Invalid platformId");
+  if (systemId != null && (!Number.isInteger(systemId) || systemId <= 0)) {
     throw new Error("systemId must be a positive integer");
   }
   if (!romName || romName.length > 512) throw new Error("Invalid romName");
   if (!Number.isFinite(romSize) || romSize < 0) throw new Error("Invalid romSize");
 
-  const result: MetadataRequest = { systemId, romName, romSize };
+  const result: MetadataRequest = { platformId, romName, romSize };
+  if (systemId != null) result.systemId = systemId;
   for (const key of ["sha1", "md5", "crc"] as const) {
     const candidate = raw[key];
     if (candidate != null && String(candidate).trim()) {
@@ -106,12 +111,13 @@ async function fetchScreenScraper(
   input: MetadataRequest,
   env: Env,
 ): Promise<NormalizedMetadata> {
+  const systemId = input.systemId ?? systemIdFor(input.platformId, env);
   const params = new URLSearchParams({
     devid: env.SCREENSCRAPER_DEV_ID,
     devpassword: env.SCREENSCRAPER_DEV_PASSWORD,
     softname: env.SOFTWARE_NAME,
     output: "json",
-    systemeid: String(input.systemId),
+    systemeid: String(systemId),
     romtype: "rom",
     romnom: input.romName,
     romtaille: String(input.romSize),
@@ -148,6 +154,15 @@ async function fetchScreenScraper(
     releaseYear: releaseYear(game.dates),
     boxArtUrl: mediaUrl(game.medias),
   };
+}
+
+function systemIdFor(platformId: string, env: Env): number {
+  const raw = JSON.parse(env.SCREEN_SCRAPER_SYSTEM_MAP) as Record<string, unknown>;
+  const value = Number(raw[platformId]);
+  if (!Number.isInteger(value) || value <= 0) {
+    throw new Error("No ScreenScraper system mapping for " + platformId);
+  }
+  return value;
 }
 
 function findGame(payload: Record<string, unknown>): Record<string, unknown> | null {

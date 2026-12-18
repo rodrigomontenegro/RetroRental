@@ -6,7 +6,8 @@
   "upload_source_maps": true,
   "vars": {
     "SOFTWARE_NAME": "RetroRental",
-    "CACHE_SECONDS": "2592000"
+    "CACHE_SECONDS": "2592000",
+    "SCREEN_SCRAPER_SYSTEM_MAP": "{}"
   },
   "secrets": {
     "required": [

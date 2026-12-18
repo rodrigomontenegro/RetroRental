@@ -15,7 +15,7 @@ Request example:
 
 ```json
 {
-  "systemId": 1,
+  "platformId": "megadrive",
   "romName": "Example Game (USA).zip",
   "romSize": 1048576,
   "sha1": "0123456789abcdef0123456789abcdef01234567"
@@ -47,9 +47,17 @@ npx wrangler secret put APP_TOKEN
 
 Optional member credentials can be added as `SCREENSCRAPER_USER` and `SCREENSCRAPER_USER_PASSWORD`.
 
-4. Deploy with `npm run deploy`.
-5. Configure the Android app with the Worker URL and its app token.
-6. Before a public release, replace the shared app token with Play Integrity attestation or another per-installation authorization mechanism.
+4. Fill `SCREEN_SCRAPER_SYSTEM_MAP` in `wrangler.jsonc` after retrieving the official system list. It is a JSON object such as `{"megadrive": 1}`; do not guess IDs.
+5. Deploy with `npm run deploy`.
+6. Configure a private Android build without committing the values:
+
+```properties
+METADATA_PROXY_URL=https://your-worker.workers.dev
+METADATA_PROXY_TOKEN=the_same_app_token
+```
+
+These properties belong in the local Gradle user configuration or another ignored local file.
+7. Before a public release, replace the shared app token with Play Integrity attestation or another per-installation authorization mechanism.
 
 ## Security notes
 

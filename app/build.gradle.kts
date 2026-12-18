@@ -17,10 +17,24 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "0.1.0"
+
+        val metadataProxyUrl = providers.gradleProperty("METADATA_PROXY_URL")
+            .orElse("")
+            .get()
+            .replace("\\", "\\\\")
+            .replace("\"", "\\\"")
+        val metadataProxyToken = providers.gradleProperty("METADATA_PROXY_TOKEN")
+            .orElse("")
+            .get()
+            .replace("\\", "\\\\")
+            .replace("\"", "\\\"")
+        buildConfigField("String", "METADATA_PROXY_URL", "\"$metadataProxyUrl\"")
+        buildConfigField("String", "METADATA_PROXY_TOKEN", "\"$metadataProxyToken\"")
     }
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     compileOptions {
