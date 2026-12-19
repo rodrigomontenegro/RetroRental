@@ -6,6 +6,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -419,6 +421,7 @@ private fun GameCard(
     metadata: GameMetadata?,
     actions: @Composable () -> Unit,
 ) {
+    var showDetails by remember(game.id) { mutableStateOf(false) }
     val platformName = InitialPlatforms.all
         .firstOrNull { it.id == game.platformId }
         ?.displayName ?: game.platformId.uppercase()
@@ -463,10 +466,98 @@ private fun GameCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
                 )
+                TextButton(onClick = { showDetails = true }) {
+                    Text("Ver ficha")
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { actions() }
             }
         }
     }
+
+    if (showDetails) {
+        GameDetailsDialog(
+            game = game,
+            platformName = platformName,
+            metadata = metadata,
+            onDismiss = { showDetails = false },
+        )
+    }
+}
+
+@Composable
+private fun GameDetailsDialog(
+    game: LibraryGame,
+    platformName: String,
+    metadata: GameMetadata?,
+    onDismiss: () -> Unit,
+) {
+    val facts = listOfNotNull(
+        metadata?.primaryGenre?.takeIf { it.isNotBlank() }?.let { "Género" to it },
+        metadata?.franchise?.takeIf { it.isNotBlank() }?.let { "Saga" to it },
+        metadata?.developer?.takeIf { it.isNotBlank() }?.let { "Desarrollador" to it },
+        metadata?.publisher?.takeIf { it.isNotBlank() }?.let { "Distribuidora" to it },
+        metadata?.releaseYear?.let { "Año" to it.toString() },
+    )
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    metadata?.title?.takeIf { it.isNotBlank() } ?: game.title,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    platformName,
+                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    GameCover(
+                        title = game.title,
+                        boxArtUrl = metadata?.boxArtUrl,
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (facts.isEmpty()) {
+                            Text(
+                                "La información todavía no fue descargada.",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        } else {
+                            facts.forEach { (label, value) ->
+                                Column {
+                                    Text(
+                                        label.uppercase(),
+                                        color = MaterialTheme.colorScheme.primary,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                    Text(value, style = MaterialTheme.typography.bodyMedium)
+                                }
+                            }
+                        }
+                    }
+                }
+                Text(
+                    metadata?.description
+                        ?.takeIf { it.isNotBlank() }
+                        ?: "Todavía no hay una sinopsis disponible.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Cerrar") }
+        },
+    )
 }
 
 @Composable
