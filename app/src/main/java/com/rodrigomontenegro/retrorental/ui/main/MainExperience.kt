@@ -2,10 +2,15 @@ package com.rodrigomontenegro.retrorental.ui.main
 
 import android.net.Uri
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -34,13 +39,19 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -115,6 +126,13 @@ fun MainExperience(
     ) -> Unit,
 ) {
     var section by remember { mutableStateOf(MainSection.Rentals) }
+    var tripNumber by remember { mutableIntStateOf(0) }
+    val navigateTo: (MainSection) -> Unit = { target ->
+        if (target != section) {
+            section = target
+            tripNumber += 1
+        }
+    }
     var returningGame by remember { mutableStateOf<LibraryGame?>(null) }
     val gamesById = remember(games) { games.associateBy { it.id } }
 
@@ -158,27 +176,29 @@ fun MainExperience(
             SectionButton(
                 label = "En casa",
                 selected = section == MainSection.Rentals,
-                onClick = { section = MainSection.Rentals },
+                onClick = { navigateTo(MainSection.Rentals) },
             )
             SectionButton(
                 label = "Tienda",
                 selected = section == MainSection.Store,
                 onClick = {
                     onStartStoreVisit()
-                    section = MainSection.Store
+                    navigateTo(MainSection.Store)
                 },
             )
             SectionButton(
                 label = "Roms",
                 selected = section == MainSection.Library,
-                onClick = { section = MainSection.Library },
+                onClick = { navigateTo(MainSection.Library) },
             )
             SectionButton(
                 label = "Reglas",
                 selected = section == MainSection.Settings,
-                onClick = { section = MainSection.Settings },
+                onClick = { navigateTo(MainSection.Settings) },
             )
         }
+
+        TravelStrip(tripNumber = tripNumber)
 
         if (metadataQueuedCount > 0) {
             Text(
@@ -651,6 +671,74 @@ private fun ReturnDialog(
             TextButton(onClick = onDismiss) { Text("Cancelar") }
         },
     )
+}
+
+@Composable
+private fun TravelStrip(tripNumber: Int) {
+    val progress = remember { Animatable(-0.15f) }
+    var visible by remember { mutableStateOf(false) }
+
+    LaunchedEffect(tripNumber) {
+        if (tripNumber == 0) return@LaunchedEffect
+        visible = true
+        progress.snapTo(-0.15f)
+        progress.animateTo(
+            targetValue = 1.15f,
+            animationSpec = tween(durationMillis = 700, easing = LinearEasing),
+        )
+        visible = false
+    }
+
+    AnimatedVisibility(visible = visible) {
+        val roadColor = MaterialTheme.colorScheme.outlineVariant
+        val carColor = MaterialTheme.colorScheme.primary
+        val windowColor = MaterialTheme.colorScheme.primaryContainer
+        val wheelColor = MaterialTheme.colorScheme.onSurface
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(34.dp)
+                .padding(top = 4.dp),
+        ) {
+            val roadY = size.height * 0.78f
+            drawLine(
+                color = roadColor,
+                start = Offset(0f, roadY),
+                end = Offset(size.width, roadY),
+                strokeWidth = 2.dp.toPx(),
+                cap = StrokeCap.Round,
+            )
+
+            val carWidth = 44.dp.toPx()
+            val carHeight = 13.dp.toPx()
+            val carX = (size.width + carWidth) * progress.value - carWidth
+            val carY = roadY - carHeight - 3.dp.toPx()
+            drawRoundRect(
+                color = carColor,
+                topLeft = Offset(carX, carY),
+                size = Size(carWidth, carHeight),
+                cornerRadius = CornerRadius(4.dp.toPx()),
+            )
+            drawRoundRect(
+                color = windowColor,
+                topLeft = Offset(carX + 13.dp.toPx(), carY - 7.dp.toPx()),
+                size = Size(20.dp.toPx(), 9.dp.toPx()),
+                cornerRadius = CornerRadius(3.dp.toPx()),
+            )
+            val wheelRadius = 4.dp.toPx()
+            val wheelY = carY + carHeight
+            drawCircle(
+                color = wheelColor,
+                radius = wheelRadius,
+                center = Offset(carX + 10.dp.toPx(), wheelY),
+            )
+            drawCircle(
+                color = wheelColor,
+                radius = wheelRadius,
+                center = Offset(carX + 34.dp.toPx(), wheelY),
+            )
+        }
+    }
 }
 
 @Composable
