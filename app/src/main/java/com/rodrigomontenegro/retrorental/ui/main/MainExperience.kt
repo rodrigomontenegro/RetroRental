@@ -182,8 +182,10 @@ fun MainExperience(
                 label = "Tienda",
                 selected = section == MainSection.Store,
                 onClick = {
-                    onStartStoreVisit()
-                    navigateTo(MainSection.Store)
+                    if (section != MainSection.Store) {
+                        onStartStoreVisit()
+                        navigateTo(MainSection.Store)
+                    }
                 },
             )
             SectionButton(
@@ -408,6 +410,8 @@ private fun StorePage(
     onRent: (String) -> Unit,
 ) {
     val stock = stockIds.mapNotNull(gamesById::get)
+    val freeRentalSlots = (maxActiveRentals - activeIds.size).coerceAtLeast(0)
+    val availableThisVisit = minOf(freeRentalSlots, rentalsRemainingThisVisit)
     if (stock.isEmpty()) {
         EmptyPage(
             title = "No hay juegos en el mostrador",
@@ -420,6 +424,34 @@ private fun StorePage(
         modifier = Modifier.padding(top = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        item {
+            Surface(
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    Text(
+                        if (availableThisVisit > 0) {
+                            "Podés llevar $availableThisVisit juego" +
+                                if (availableThisVisit == 1) "" else "s"
+                        } else {
+                            "No podés retirar más juegos en esta visita"
+                        },
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        "$rentalsRemainingThisVisit por límite de visita · " +
+                            "$freeRentalSlots lugares libres en casa",
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+        }
         items(stock, key = { it.id }) { game ->
             val rented = game.id in activeIds
             GameCard(game, metadataByGameId[game.id]) {
