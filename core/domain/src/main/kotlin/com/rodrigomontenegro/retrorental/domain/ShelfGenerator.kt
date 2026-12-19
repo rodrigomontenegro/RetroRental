@@ -11,6 +11,7 @@ class ShelfGenerator {
         seed: Long,
     ): List<GameCandidate> {
         require(rules.offeredPerPlatform > 0)
+        require(rules.offeredPerPlatformOverrides.values.all { it > 0 })
         require(rules.maxSameGenrePerPlatform > 0)
         require(rules.maxSameFranchisePerPlatform > 0)
 
@@ -21,6 +22,8 @@ class ShelfGenerator {
                     candidates = candidates.filter {
                         it.eligible && it.platformId == platformId
                     },
+                    offeredCount = rules.offeredPerPlatformOverrides[platformId]
+                        ?: rules.offeredPerPlatform,
                     rules = rules,
                     cycle = cycle,
                     random = Random(seed xor platformId.hashCode().toLong()),
@@ -30,6 +33,7 @@ class ShelfGenerator {
 
     private fun selectForPlatform(
         candidates: List<GameCandidate>,
+        offeredCount: Int,
         rules: ShelfRules,
         cycle: Long,
         random: Random,
@@ -40,7 +44,7 @@ class ShelfGenerator {
         val genreCounts = mutableMapOf<String, Int>()
         val franchiseCounts = mutableMapOf<String, Int>()
 
-        while (selected.size < rules.offeredPerPlatform && remaining.isNotEmpty()) {
+        while (selected.size < offeredCount && remaining.isNotEmpty()) {
             val withoutDuplicateVersions = remaining.filter {
                 it.canonicalGameId !in usedCanonicalIds
             }
