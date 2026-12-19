@@ -265,6 +265,7 @@ fun MainExperience(
                 )
                 MainSection.Settings -> SettingsPage(
                     settings = rentalSettings,
+                    selectedPlatformIds = selectedPlatformIds,
                     retroAchievements = retroAchievements,
                     themes = themes,
                     selectedTheme = selectedTheme,
@@ -757,6 +758,7 @@ private fun SectionButton(
 @Composable
 private fun SettingsPage(
     settings: RentalSettings,
+    selectedPlatformIds: Set<String>,
     retroAchievements: RetroAchievementsUiState,
     themes: List<ThemeDefinition>,
     selectedTheme: ThemeDefinition,
@@ -802,6 +804,45 @@ private fun SettingsPage(
                 25,
             ) { onUpdate(settings.copy(offeredPerPlatform = it)) }
         }
+        selectedPlatformIds
+            .mapNotNull { id -> InitialPlatforms.all.firstOrNull { it.id == id } }
+            .sortedBy { it.displayName }
+            .forEach { platform ->
+                item(key = "stock-" + platform.id) {
+                    Column {
+                        SettingCounter(
+                            platform.displayName,
+                            settings.offeredPerPlatformOverrides[platform.id]
+                                ?: settings.offeredPerPlatform,
+                            1,
+                            25,
+                        ) { value ->
+                            onUpdate(
+                                settings.copy(
+                                    offeredPerPlatformOverrides =
+                                        settings.offeredPerPlatformOverrides +
+                                            (platform.id to value),
+                                ),
+                            )
+                        }
+                        if (platform.id in settings.offeredPerPlatformOverrides) {
+                            TextButton(
+                                onClick = {
+                                    onUpdate(
+                                        settings.copy(
+                                            offeredPerPlatformOverrides =
+                                                settings.offeredPerPlatformOverrides -
+                                                    platform.id,
+                                        ),
+                                    )
+                                },
+                            ) {
+                                Text("Usar valor general")
+                            }
+                        }
+                    }
+                }
+            }
         item {
             SettingCounter(
                 "Alquileres simultáneos",
