@@ -2,6 +2,7 @@ package com.rodrigomontenegro.retrorental.domain
 
 data class RentalSettings(
     val offeredPerPlatform: Int = 5,
+    val offeredPerPlatformOverrides: Map<String, Int> = emptyMap(),
     val maxActiveRentals: Int = 3,
     val maxRentalsPerVisit: Int = 3,
     val refreshEveryDays: Int = 7,
@@ -11,6 +12,9 @@ data class RentalSettings(
 ) {
     fun normalized(): RentalSettings = copy(
         offeredPerPlatform = offeredPerPlatform.coerceIn(1, 25),
+        offeredPerPlatformOverrides = offeredPerPlatformOverrides
+            .filterKeys { it.isNotBlank() }
+            .mapValues { (_, value) -> value.coerceIn(1, 25) },
         maxActiveRentals = maxActiveRentals.coerceIn(1, 10),
         maxRentalsPerVisit = maxRentalsPerVisit.coerceIn(1, 10),
         refreshEveryDays = refreshEveryDays.coerceIn(1, 365),
@@ -23,6 +27,7 @@ data class RentalSettings(
         val safe = normalized()
         return ShelfRules(
             offeredPerPlatform = safe.offeredPerPlatform,
+            offeredPerPlatformOverrides = safe.offeredPerPlatformOverrides,
             maxActiveRentals = safe.maxActiveRentals,
             maxSameGenrePerPlatform = safe.maxSameGenrePerPlatform,
             maxSameFranchisePerPlatform = safe.maxSameFranchisePerPlatform,
