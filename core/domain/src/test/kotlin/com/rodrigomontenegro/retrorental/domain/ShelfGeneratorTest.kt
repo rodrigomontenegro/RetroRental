@@ -75,6 +75,32 @@ class ShelfGeneratorTest {
     }
 
     @Test
+    fun platformOverrideChangesOnlyThatPlatformsStockCount() {
+        val snesGames = candidates(count = 10)
+        val genesisGames = candidates(count = 10).map { game ->
+            game.copy(
+                id = "genesis-" + game.id,
+                canonicalGameId = "genesis-" + game.canonicalGameId,
+                platformId = "genesis",
+            )
+        }
+
+        val shelf = generator.generate(
+            candidates = snesGames + genesisGames,
+            enabledPlatformIds = setOf("snes", "genesis"),
+            rules = ShelfRules(
+                offeredPerPlatform = 5,
+                offeredPerPlatformOverrides = mapOf("snes" to 2),
+            ),
+            cycle = 2,
+            seed = 12,
+        )
+
+        assertEquals(2, shelf.count { it.platformId == "snes" })
+        assertEquals(5, shelf.count { it.platformId == "genesis" })
+    }
+
+    @Test
     fun constraintsRelaxWhenTheLibraryIsSmall() {
         val games = List(3) { index -> game("action-$index", "Action", "Series $index") }
 
