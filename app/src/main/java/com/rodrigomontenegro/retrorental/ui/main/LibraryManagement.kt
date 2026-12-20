@@ -73,6 +73,14 @@ fun LibraryManagement(
         if (uri != null && platformId != null) onFolderSelected(platformId, uri)
         pendingPlatformId = null
     }
+    val availablePlayerIds = installedEmulators.mapTo(mutableSetOf()) { it.id } +
+        launchableApps.map { "generic:" + it.packageName }
+    val unassignedPlatforms = InitialPlatforms.all.filter { platform ->
+        platform.id in selectedPlatformIds &&
+            scanSummary.filesPerPlatform.getOrDefault(platform.id, 0) > 0 &&
+            selectedPlayerIds[platform.id] !in availablePlayerIds
+    }
+
     val filteredPlatforms = remember(platformQuery) {
         val query = platformQuery.trim()
         if (query.isEmpty()) {
@@ -157,6 +165,54 @@ fun LibraryManagement(
                             pendingConflicts.size.toString() +
                                 " grupos requieren una decisión. Revisalos más abajo.",
                         )
+                    }
+                }
+            }
+        }
+
+        if (unassignedPlatforms.isNotEmpty()) {
+            item {
+                Card(
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    ),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            "Faltan emuladores por asignar",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            "Estos juegos no podrán abrirse hasta elegir un emulador.",
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        )
+                        unassignedPlatforms.forEach { platform ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    platform.displayName,
+                                    modifier = Modifier.weight(1f),
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Button(
+                                    onClick = {
+                                        playerPickerPlatformId = platform.id
+                                    },
+                                ) {
+                                    Text("Elegir")
+                                }
+                            }
+                        }
                     }
                 }
             }
