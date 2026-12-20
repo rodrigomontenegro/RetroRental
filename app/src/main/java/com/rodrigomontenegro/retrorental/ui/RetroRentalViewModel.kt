@@ -147,6 +147,7 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
         }
         preferences.setSelectedPlatformIds(updated)
         _state.update { it.copy(selectedPlatformIds = updated) }
+        autoSelectSinglePlayers()
         if (_state.value.onboardingComplete) rescanLibrary()
     }
 
@@ -167,6 +168,7 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
                 },
             )
         }
+        autoSelectSinglePlayers()
         if (_state.value.onboardingComplete) rescanLibrary()
     }
 
@@ -208,6 +210,7 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
                         if (detectedIds.size == 1) " consola" else " consolas",
                 )
             }
+            autoSelectSinglePlayers()
             rescanLibrary()
         }
     }
@@ -727,6 +730,30 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
                 installedEmulators = emulatorDiscovery.installedKnownEmulators(),
                 launchableApps = emulatorDiscovery.launchableApplications(),
             )
+        }
+        autoSelectSinglePlayers()
+    }
+
+    private fun autoSelectSinglePlayers() {
+        val current = _state.value
+        val selections = current.selectedPlayerIds.toMutableMap()
+        var changed = false
+
+        current.selectedPlatformIds.forEach { platformId ->
+            if (selections[platformId] != null) return@forEach
+            val compatible = current.installedEmulators.filter {
+                platformId in it.platformIds
+            }
+            if (compatible.size == 1) {
+                val emulator = compatible.single()
+                emulatorPreferences.selectPlayer(platformId, emulator.id)
+                selections[platformId] = emulator.id
+                changed = true
+            }
+        }
+
+        if (changed) {
+            _state.update { it.copy(selectedPlayerIds = selections) }
         }
     }
 
