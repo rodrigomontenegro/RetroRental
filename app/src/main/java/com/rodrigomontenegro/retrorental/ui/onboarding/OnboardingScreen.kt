@@ -412,7 +412,12 @@ private fun RomReviewPage(
         }
 
         if (scanSummary.isScanning) {
-            item { NoticeCard("Analizando posibles coincidencias y duplicados…") }
+            item {
+                NoticeCard(
+                    "El análisis continúa en segundo plano. Podés avanzar: " +
+                        "el resultado aparecerá en la sección ROMs para que lo revises.",
+                )
+            }
         } else if (conflicts.isEmpty()) {
             item {
                 NoticeCard(
@@ -760,29 +765,43 @@ private fun ReadyPage(
     pendingConflictCount: Int,
     onFinish: () -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        Text(
-            text = "La biblioteca está preparada",
-            style = MaterialTheme.typography.headlineLarge,
-            fontWeight = FontWeight.Bold,
-        )
-        Text(
-            text = scanSummary.totalFiles.toString() +
-                " archivos están listos para la siguiente etapa.",
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        if (pendingConflictCount > 0) {
-            NoticeCard(
-                pendingConflictCount.toString() +
-                    " coincidencias quedaron pendientes y no participarán hasta revisarlas.",
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        item {
+            Text(
+                text = "La biblioteca está preparada",
+                style = MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.Bold,
             )
         }
-        NoticeCard("La selección será reproducible y priorizará juegos nunca ofrecidos.")
-        NoticeCard("Las variantes agrupadas ocuparán un solo lugar en la tienda.")
-        NoticeCard("El scraping se hará sólo para candidatos y juegos visibles.")
-        Button(onClick = onFinish, modifier = Modifier.fillMaxWidth()) {
-            Text("Entrar a la tienda")
+        item {
+            Text(
+                text = scanSummary.totalFiles.toString() +
+                    " archivos están listos para la siguiente etapa.",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (scanSummary.isScanning) {
+            item {
+                NoticeCard(
+                    "El análisis continúa en segundo plano. Los resultados aparecerán en ROMs.",
+                )
+            }
+        } else if (pendingConflictCount > 0) {
+            item {
+                NoticeCard(
+                    pendingConflictCount.toString() +
+                        " coincidencias quedaron pendientes y no participarán hasta revisarlas.",
+                )
+            }
+        }
+        item { NoticeCard("La selección será reproducible y priorizará juegos nunca ofrecidos.") }
+        item { NoticeCard("Las variantes agrupadas ocuparán un solo lugar en la tienda.") }
+        item { NoticeCard("El scraping se hará sólo para candidatos y juegos visibles.") }
+        item {
+            Button(onClick = onFinish, modifier = Modifier.fillMaxWidth()) {
+                Text("Entrar a la tienda")
+            }
         }
     }
 }
