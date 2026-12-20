@@ -3,6 +3,8 @@ package com.rodrigomontenegro.retrorental.data.player
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Environment
+import android.provider.DocumentsContract
 
 sealed interface EmulatorLaunchResult {
     data object DirectLaunch : EmulatorLaunchResult
@@ -65,7 +67,7 @@ class EmulatorLauncher(private val context: Context) {
         )
         val intent = Intent(Intent.ACTION_MAIN)
             .setClassName(emulator.packageName, activityName)
-            .putExtra("ROM", uri.toString())
+            .putExtra("ROM", retroArchRomArgument(uri))
             .putExtra("LIBRETRO", corePath)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -78,6 +80,26 @@ class EmulatorLauncher(private val context: Context) {
                 "RetroArch rechazó el lanzamiento. Comprobá que el core esté instalado.",
             )
         }
+    }
+
+    private fun retroArchRomArgument(uri: Uri): String {
+        if (uri.scheme == "file") return uri.path ?: uri.toString()
+        if (uri.authority == "com.android.externalstorage.documents") {
+            val documentId = runCatching {
+                DocumentsContract.getDocumentId(uri)
+            }.getOrNull()
+            if (documentId != null) {
+                val volume = documentId.substringBefore(':')
+                val relativePath = documentId.substringAfter(':', missingDelimiterValue = "")
+                val root = if (volume.equals("primary", ignoreCase = true)) {
+                    Environment.getExternalStorageDirectory().absolutePath
+                } else {
+                    "/storage/$volume"
+                }
+                return if (relativePath.isBlank()) root else "$root/$relativePath"
+            }
+        }
+        return uri.toString()
     }
 
     private fun directIntent(
