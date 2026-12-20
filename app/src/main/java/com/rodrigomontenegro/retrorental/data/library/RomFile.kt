@@ -17,6 +17,9 @@ data class RomFile(
 
 data class LibraryScanSummary(
     val isScanning: Boolean = false,
+    val progress: Float? = null,
+    val progressStage: String? = null,
+    val currentLocation: String? = null,
     val totalFiles: Int = 0,
     val newFiles: Int = 0,
     val changedFiles: Int = 0,
