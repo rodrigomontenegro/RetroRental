@@ -72,6 +72,8 @@ object KnownEmulators {
             launchStrategy = LaunchStrategy.ViewContentUri,
         ),
         known("dolphin", "Dolphin", "org.dolphinemu.dolphinemu", setOf("gamecube", "wii")),
+        known("cemu", "Cemu", "info.cemu.cemu", setOf("wiiu")),
+        known("cemu-odin", "Cemu Odin build", "info.cemu.cemu.odin", setOf("wiiu")),
         known("dolphin-beta", "Dolphin Beta", "org.dolphinemu.dolphinemu.beta", setOf("gamecube", "wii")),
         known("dolphin-mmjr", "Dolphin MMJR", "org.mm.j", setOf("gamecube", "wii")),
         known("citra", "Citra", "org.citra.citra_emu", setOf("3ds")),
