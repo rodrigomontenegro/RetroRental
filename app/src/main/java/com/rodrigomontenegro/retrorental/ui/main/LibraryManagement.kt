@@ -123,6 +123,45 @@ fun LibraryManagement(
             }
         }
 
+        if (scanSummary.isScanning) {
+            item {
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    ),
+                ) {
+                    Text(
+                        "El análisis de duplicados continúa en segundo plano. " +
+                            "Los resultados aparecerán acá automáticamente.",
+                        modifier = Modifier.padding(14.dp),
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+        } else if (pendingConflicts.isNotEmpty()) {
+            item {
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    ),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            "Análisis de duplicados terminado",
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            pendingConflicts.size.toString() +
+                                " grupos requieren una decisión. Revisalos más abajo.",
+                        )
+                    }
+                }
+            }
+        }
+
         item {
             OutlinedButton(
                 onClick = { managePlatforms = !managePlatforms },
