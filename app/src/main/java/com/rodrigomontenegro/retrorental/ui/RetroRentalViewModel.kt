@@ -651,7 +651,7 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
         val emulator = playerId?.let(::resolvePlayer)
             ?: return "Elegí un emulador para esta consola"
 
-        return when (val result = emulatorLauncher.launch(emulator, romUri)) {
+        return when (val result = emulatorLauncher.launch(emulator, platformId, romUri)) {
             EmulatorLaunchResult.DirectLaunch ->
                 "Se envió el juego a " + emulator.displayName
             EmulatorLaunchResult.OpenedWithoutGame ->
