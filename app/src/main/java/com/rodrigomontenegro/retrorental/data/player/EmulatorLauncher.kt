@@ -13,8 +13,13 @@ sealed interface EmulatorLaunchResult {
 class EmulatorLauncher(private val context: Context) {
     fun launch(
         emulator: EmulatorDefinition,
+        platformId: String,
         romUri: String?,
     ): EmulatorLaunchResult {
+        if (emulator.launchStrategy == LaunchStrategy.RetroArchIntent && romUri != null) {
+            return launchRetroArch(emulator, platformId, Uri.parse(romUri))
+        }
+
         if (emulator.launchStrategy == LaunchStrategy.ViewContentUri && romUri != null) {
             val direct = directIntent(emulator, Uri.parse(romUri))
             if (runCatching { context.startActivity(direct) }.isSuccess) {
@@ -38,6 +43,40 @@ class EmulatorLauncher(private val context: Context) {
             EmulatorLaunchResult.OpenedWithoutGame
         } else {
             EmulatorLaunchResult.Failure("Android rechazó el lanzamiento")
+        }
+    }
+
+    private fun launchRetroArch(
+        emulator: EmulatorDefinition,
+        platformId: String,
+        uri: Uri,
+    ): EmulatorLaunchResult {
+        val activityName = emulator.activityName
+            ?: return EmulatorLaunchResult.Failure("La plantilla de RetroArch no tiene actividad")
+        val corePath = RetroArchCores.defaultCorePath(emulator.packageName, platformId)
+            ?: return EmulatorLaunchResult.Failure(
+                "Todavía no hay un core predeterminado para esta consola",
+            )
+
+        context.grantUriPermission(
+            emulator.packageName,
+            uri,
+            Intent.FLAG_GRANT_READ_URI_PERMISSION,
+        )
+        val intent = Intent(Intent.ACTION_MAIN)
+            .setClassName(emulator.packageName, activityName)
+            .putExtra("ROM", uri.toString())
+            .putExtra("LIBRETRO", corePath)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+
+        return if (runCatching { context.startActivity(intent) }.isSuccess) {
+            EmulatorLaunchResult.DirectLaunch
+        } else {
+            EmulatorLaunchResult.Failure(
+                "RetroArch rechazó el lanzamiento. Comprobá que el core esté instalado.",
+            )
         }
     }
 
