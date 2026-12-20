@@ -24,6 +24,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
@@ -314,13 +315,14 @@ private fun RomFoldersPage(
                 fontWeight = FontWeight.Bold,
             )
             Text(
-                text = "Elegí dónde están las ROMs. El permiso queda guardado y se revisarán cambios al abrir la app.",
+                text = "Podés vincular una o varias carpetas para cada consola. Los permisos quedan guardados y se revisarán cambios al abrir la app.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 6.dp, bottom = 10.dp),
             )
         }
 
         items(selectedPlatforms, key = { it.id }) { platform ->
+            val linkedFolders = folderUris[platform.id].orEmpty()
             Card(
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -340,7 +342,14 @@ private fun RomFoldersPage(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(platform.displayName, fontWeight = FontWeight.Bold)
                             Text(
-                                (scanSummary.filesPerPlatform[platform.id] ?: 0).toString() +
+                                linkedFolders.size.toString() +
+                                    if (linkedFolders.size == 1) {
+                                        " carpeta vinculada"
+                                    } else {
+                                        " carpetas vinculadas"
+                                    } +
+                                    " · " +
+                                    (scanSummary.filesPerPlatform[platform.id] ?: 0) +
                                     " archivos compatibles",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -352,11 +361,11 @@ private fun RomFoldersPage(
                                 folderPicker.launch(null)
                             },
                         ) {
-                            Text("Agregar")
+                            Text(if (linkedFolders.isEmpty()) "Elegir carpeta" else "Agregar otra")
                         }
                     }
 
-                    folderUris[platform.id].orEmpty().forEach { uri ->
+                    linkedFolders.forEach { uri ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -413,9 +422,10 @@ private fun RomReviewPage(
 
         if (scanSummary.isScanning) {
             item {
-                NoticeCard(
-                    "El análisis continúa en segundo plano. Podés avanzar: " +
-                        "el resultado aparecerá en la sección ROMs para que lo revises.",
+                ScanSummaryCard(
+                    summary = scanSummary,
+                    detail = "Podés avanzar: el análisis seguirá en segundo plano y " +
+                        "el resultado aparecerá en la sección ROMs.",
                 )
             }
         } else if (conflicts.isEmpty()) {
@@ -578,17 +588,70 @@ private fun conflictTypeLabel(type: RomConflictType): String = when (type) {
 }
 
 @Composable
-private fun ScanSummaryCard(summary: LibraryScanSummary) {
-    NoticeCard(
-        when {
-            summary.isScanning -> "Revisando carpetas sin modificar ningún archivo…"
-            summary.totalFiles == 0 -> "Todavía no se encontraron archivos compatibles."
-            else -> summary.totalFiles.toString() + " juegos encontrados · " +
-                summary.newFiles + " nuevos · " +
-                summary.changedFiles + " modificados · " +
-                summary.missingFiles + " ausentes"
-        },
-    )
+private fun ScanSummaryCard(
+    summary: LibraryScanSummary,
+    detail: String? = null,
+) {
+    if (!summary.isScanning) {
+        NoticeCard(
+            if (summary.totalFiles == 0) {
+                "Todavía no se encontraron archivos compatibles."
+            } else {
+                summary.totalFiles.toString() + " juegos encontrados · " +
+                    summary.newFiles + " nuevos · " +
+                    summary.changedFiles + " modificados · " +
+                    summary.missingFiles + " ausentes"
+            },
+        )
+        return
+    }
+
+    val progress = summary.progress?.coerceIn(0f, 1f)
+    Surface(
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                summary.progressStage ?: "Analizando biblioteca…",
+                fontWeight = FontWeight.Bold,
+            )
+            if (progress == null) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            } else {
+                LinearProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    (progress * 100).toInt().toString() + "%",
+                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            summary.currentLocation?.let {
+                Text(
+                    it,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            detail?.let {
+                Text(
+                    it,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
+    }
 }
 
 @Composable
