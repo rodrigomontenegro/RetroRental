@@ -505,15 +505,82 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
 
         viewModelScope.launch {
             _state.update {
-                it.copy(scanSummary = it.scanSummary.copy(isScanning = true, errors = emptyList()))
+                it.copy(
+                    scanSummary = it.scanSummary.copy(
+                        isScanning = true,
+                        progress = 0f,
+                        progressStage = "Preparando el análisis…",
+                        currentLocation = null,
+                        errors = emptyList(),
+                    ),
+                )
             }
 
             val activePlatforms = InitialPlatforms.all.filter {
                 it.id in _state.value.selectedPlatformIds
             }
-            val output = scanner.scan(activePlatforms, _state.value.folderUris)
+            val output = scanner.scan(
+                platforms = activePlatforms,
+                folderUris = _state.value.folderUris,
+            ) { progress ->
+                val fraction = if (progress.totalFiles > 0) {
+                    progress.completedFiles.toFloat() / progress.totalFiles
+                } else {
+                    0f
+                }
+                val location = listOfNotNull(
+                    progress.platformName,
+                    progress.folderName,
+                ).joinToString(" · ").ifBlank { null }
+                _state.update {
+                    it.copy(
+                        scanSummary = it.scanSummary.copy(
+                            progress = 0.05f + fraction.coerceIn(0f, 1f) * 0.55f,
+                            progressStage = if (progress.totalFiles > 0) {
+                                "Leyendo ROMs (" + progress.completedFiles + "/" +
+                                    progress.totalFiles + ")"
+                            } else {
+                                "Revisando carpetas…"
+                            },
+                            currentLocation = location,
+                        ),
+                    )
+                }
+            }
             val previous = snapshotStore.load()
-            val files = hashService.hashPotentialExactDuplicates(output.files, previous)
+            _state.update {
+                it.copy(
+                    scanSummary = it.scanSummary.copy(
+                        progress = 0.62f,
+                        progressStage = "Comparando posibles duplicados…",
+                        currentLocation = null,
+                    ),
+                )
+            }
+            val files = hashService.hashPotentialExactDuplicates(
+                current = output.files,
+                previous = previous,
+            ) { progress ->
+                val fraction = if (progress.totalFiles > 0) {
+                    progress.completedFiles.toFloat() / progress.totalFiles
+                } else {
+                    1f
+                }
+                _state.update {
+                    it.copy(
+                        scanSummary = it.scanSummary.copy(
+                            progress = 0.62f + fraction.coerceIn(0f, 1f) * 0.28f,
+                            progressStage = if (progress.totalFiles > 0) {
+                                "Verificando duplicados (" + progress.completedFiles + "/" +
+                                    progress.totalFiles + ")"
+                            } else {
+                                "No hay archivos que necesiten hash"
+                            },
+                            currentLocation = progress.currentFileName,
+                        ),
+                    )
+                }
+            }
 
             val previousByIdentity = previous.associateBy { it.identity }
             val currentByIdentity = files.associateBy { it.identity }
@@ -523,6 +590,16 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
             val changedFiles = currentByIdentity.values.count { current ->
                 val old = previousByIdentity[current.identity]
                 old != null && old.fingerprint != current.fingerprint
+            }
+
+            _state.update {
+                it.copy(
+                    scanSummary = it.scanSummary.copy(
+                        progress = 0.94f,
+                        progressStage = "Preparando resultados…",
+                        currentLocation = null,
+                    ),
+                )
             }
 
             val conflicts = conflictDetector.detect(

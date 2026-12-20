@@ -17,6 +17,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -133,17 +134,51 @@ fun LibraryManagement(
 
         if (scanSummary.isScanning) {
             item {
+                val progress = scanSummary.progress?.coerceIn(0f, 1f)
                 Card(
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.secondaryContainer,
                     ),
                 ) {
-                    Text(
-                        "El análisis de duplicados continúa en segundo plano. " +
-                            "Los resultados aparecerán acá automáticamente.",
-                        modifier = Modifier.padding(14.dp),
-                        fontWeight = FontWeight.SemiBold,
-                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            scanSummary.progressStage
+                                ?: "El análisis continúa en segundo plano",
+                            fontWeight = FontWeight.Bold,
+                        )
+                        if (progress == null) {
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        } else {
+                            LinearProgressIndicator(
+                                progress = { progress },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Text(
+                                (progress * 100).toInt().toString() + "%",
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                        scanSummary.currentLocation?.let {
+                            Text(
+                                it,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Text(
+                            "Podés salir de esta pantalla; los resultados aparecerán acá automáticamente.",
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
                 }
             }
         } else if (pendingConflicts.isNotEmpty()) {
@@ -246,6 +281,7 @@ fun LibraryManagement(
 
             items(filteredPlatforms, key = { "platform-" + it.id }) { platform ->
                 val selected = platform.id in selectedPlatformIds
+                val linkedFolders = folderUris[platform.id].orEmpty()
                 Card(
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -276,7 +312,17 @@ fun LibraryManagement(
                         }
 
                         if (selected) {
-                            folderUris[platform.id].orEmpty().forEach { folder ->
+                            Text(
+                                linkedFolders.size.toString() +
+                                    if (linkedFolders.size == 1) {
+                                        " carpeta de ROMs vinculada"
+                                    } else {
+                                        " carpetas de ROMs vinculadas"
+                                    },
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                            linkedFolders.forEach { folder ->
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -302,7 +348,7 @@ fun LibraryManagement(
                                 },
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
-                                Text("Agregar carpeta")
+                                Text(if (linkedFolders.isEmpty()) "Elegir carpeta" else "Agregar otra carpeta")
                             }
                             val selectedPlayerId = selectedPlayerIds[platform.id]
                             val selectedPlayerName = installedEmulators
