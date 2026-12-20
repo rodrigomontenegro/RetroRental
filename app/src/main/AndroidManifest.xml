@@ -5,6 +5,8 @@
         <package android:name="org.ppsspp.ppsspp" />
         <package android:name="org.ppsspp.ppssppgold" />
         <package android:name="org.dolphinemu.dolphinemu" />
+        <package android:name="info.cemu.cemu" />
+        <package android:name="info.cemu.cemu.odin" />
         <package android:name="org.dolphinemu.dolphinemu.beta" />
         <package android:name="org.mm.j" />
         <package android:name="org.citra.citra_emu" />
