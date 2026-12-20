@@ -7,10 +7,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.security.MessageDigest
 
+data class HashProgress(
+    val completedFiles: Int,
+    val totalFiles: Int,
+    val currentFileName: String?,
+)
+
 class RomHashService(private val context: Context) {
     suspend fun hashPotentialExactDuplicates(
         current: List<RomFile>,
         previous: List<RomFile>,
+        onProgress: (HashProgress) -> Unit = {},
     ): List<RomFile> = withContext(Dispatchers.IO) {
         val previousByIdentity = previous.associateBy { it.identity }
         val candidateIds = current
@@ -28,13 +35,24 @@ class RomHashService(private val context: Context) {
             }
             .mapTo(mutableSetOf()) { it.identity }
 
+        var completedCandidates = 0
+        onProgress(HashProgress(0, candidateIds.size, null))
         current.map { file ->
             if (file.identity !in candidateIds) return@map file
 
             val cached = previousByIdentity[file.identity]
                 ?.takeIf { it.fingerprint == file.fingerprint }
                 ?.sha1
-            file.copy(sha1 = cached ?: sha1Blocking(file.uri))
+            val result = file.copy(sha1 = cached ?: sha1Blocking(file.uri))
+            completedCandidates += 1
+            onProgress(
+                HashProgress(
+                    completedFiles = completedCandidates,
+                    totalFiles = candidateIds.size,
+                    currentFileName = file.fileName,
+                ),
+            )
+            result
         }
     }
 
