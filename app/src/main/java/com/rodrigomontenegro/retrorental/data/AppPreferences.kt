@@ -1,8 +1,6 @@
 package com.rodrigomontenegro.retrorental.data
 
 import android.content.Context
-import com.rodrigomontenegro.retrorental.domain.InitialPlatforms
-
 class AppPreferences(context: Context) {
     private val preferences = context.getSharedPreferences(
         "retro_rental_preferences",
@@ -22,9 +20,9 @@ class AppPreferences(context: Context) {
     }
 
     fun selectedPlatformIds(): Set<String> =
-        preferences.getStringSet(KEY_SELECTED_PLATFORMS, null)
+        preferences.getStringSet(KEY_SELECTED_PLATFORMS, emptySet())
             ?.toSet()
-            ?: InitialPlatforms.all.mapTo(mutableSetOf()) { it.id }
+            .orEmpty()
 
     fun setSelectedPlatformIds(platformIds: Set<String>) {
         preferences.edit()

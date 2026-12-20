@@ -3,6 +3,8 @@ package com.rodrigomontenegro.retrorental.data.player
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Environment
+import android.provider.DocumentsContract
 
 sealed interface EmulatorLaunchResult {
     data object DirectLaunch : EmulatorLaunchResult
@@ -13,8 +15,13 @@ sealed interface EmulatorLaunchResult {
 class EmulatorLauncher(private val context: Context) {
     fun launch(
         emulator: EmulatorDefinition,
+        platformId: String,
         romUri: String?,
     ): EmulatorLaunchResult {
+        if (emulator.launchStrategy == LaunchStrategy.RetroArchIntent && romUri != null) {
+            return launchRetroArch(emulator, platformId, Uri.parse(romUri))
+        }
+
         if (emulator.launchStrategy == LaunchStrategy.ViewContentUri && romUri != null) {
             val direct = directIntent(emulator, Uri.parse(romUri))
             if (runCatching { context.startActivity(direct) }.isSuccess) {
@@ -39,6 +46,60 @@ class EmulatorLauncher(private val context: Context) {
         } else {
             EmulatorLaunchResult.Failure("Android rechazó el lanzamiento")
         }
+    }
+
+    private fun launchRetroArch(
+        emulator: EmulatorDefinition,
+        platformId: String,
+        uri: Uri,
+    ): EmulatorLaunchResult {
+        val activityName = emulator.activityName
+            ?: return EmulatorLaunchResult.Failure("La plantilla de RetroArch no tiene actividad")
+        val corePath = RetroArchCores.defaultCorePath(emulator.packageName, platformId)
+            ?: return EmulatorLaunchResult.Failure(
+                "Todavía no hay un core predeterminado para esta consola",
+            )
+
+        context.grantUriPermission(
+            emulator.packageName,
+            uri,
+            Intent.FLAG_GRANT_READ_URI_PERMISSION,
+        )
+        val intent = Intent(Intent.ACTION_MAIN)
+            .setClassName(emulator.packageName, activityName)
+            .putExtra("ROM", retroArchRomArgument(uri))
+            .putExtra("LIBRETRO", corePath)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+
+        return if (runCatching { context.startActivity(intent) }.isSuccess) {
+            EmulatorLaunchResult.DirectLaunch
+        } else {
+            EmulatorLaunchResult.Failure(
+                "RetroArch rechazó el lanzamiento. Comprobá que el core esté instalado.",
+            )
+        }
+    }
+
+    private fun retroArchRomArgument(uri: Uri): String {
+        if (uri.scheme == "file") return uri.path ?: uri.toString()
+        if (uri.authority == "com.android.externalstorage.documents") {
+            val documentId = runCatching {
+                DocumentsContract.getDocumentId(uri)
+            }.getOrNull()
+            if (documentId != null) {
+                val volume = documentId.substringBefore(':')
+                val relativePath = documentId.substringAfter(':', missingDelimiterValue = "")
+                val root = if (volume.equals("primary", ignoreCase = true)) {
+                    Environment.getExternalStorageDirectory().absolutePath
+                } else {
+                    "/storage/$volume"
+                }
+                return if (relativePath.isBlank()) root else "$root/$relativePath"
+            }
+        }
+        return uri.toString()
     }
 
     private fun directIntent(
