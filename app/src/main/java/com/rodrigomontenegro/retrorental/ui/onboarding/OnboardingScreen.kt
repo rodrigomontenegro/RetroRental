@@ -76,6 +76,8 @@ fun OnboardingScreen(
     sampleRomUris: Map<String, String>,
     launchMessage: String?,
     onTogglePlatform: (String) -> Unit,
+    onSetAllPlatforms: (Boolean) -> Unit,
+    onAutoDetectRomFolders: (Uri) -> Unit,
     onFolderSelected: (String, Uri) -> Unit,
     onRemoveFolder: (String, String) -> Unit,
     onResolveConflict: (String, RomResolution) -> Unit,
@@ -111,7 +113,10 @@ fun OnboardingScreen(
                 OnboardingPage.Welcome -> WelcomePage()
                 OnboardingPage.Platforms -> PlatformsPage(
                     selectedPlatformIds = selectedPlatformIds,
+                    launchMessage = launchMessage,
                     onTogglePlatform = onTogglePlatform,
+                    onSetAllPlatforms = onSetAllPlatforms,
+                    onAutoDetectRomFolders = onAutoDetectRomFolders,
                 )
                 OnboardingPage.RomFolders -> RomFoldersPage(
                     selectedPlatformIds = selectedPlatformIds,
@@ -185,8 +190,17 @@ private fun WelcomePage() {
 @Composable
 private fun PlatformsPage(
     selectedPlatformIds: Set<String>,
+    launchMessage: String?,
     onTogglePlatform: (String) -> Unit,
+    onSetAllPlatforms: (Boolean) -> Unit,
+    onAutoDetectRomFolders: (Uri) -> Unit,
 ) {
+    val rootFolderPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree(),
+    ) { uri ->
+        if (uri != null) onAutoDetectRomFolders(uri)
+    }
+
     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             Text(
@@ -195,9 +209,48 @@ private fun PlatformsPage(
                 fontWeight = FontWeight.Bold,
             )
             Text(
-                text = "Después vincularemos una o más carpetas y un emulador para cada una.",
+                text = "Podés detectarlas desde tu carpeta principal de ROMs o seleccionarlas manualmente.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 6.dp, bottom = 14.dp),
+            )
+            Button(
+                onClick = { rootFolderPicker.launch(null) },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Elegir carpeta de ROMs y detectar")
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedButton(
+                    onClick = { onSetAllPlatforms(true) },
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text("Todas")
+                }
+                OutlinedButton(
+                    onClick = { onSetAllPlatforms(false) },
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text("Ninguna")
+                }
+            }
+            launchMessage?.let {
+                Text(
+                    it,
+                    modifier = Modifier.padding(top = 8.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            Text(
+                selectedPlatformIds.size.toString() + " consolas seleccionadas",
+                modifier = Modifier.padding(top = 8.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelMedium,
             )
         }
         items(InitialPlatforms.all, key = { it.id }) { platform ->
