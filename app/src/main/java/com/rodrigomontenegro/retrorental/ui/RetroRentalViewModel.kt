@@ -12,6 +12,7 @@ import com.rodrigomontenegro.retrorental.data.achievements.RetroAchievementsCred
 import com.rodrigomontenegro.retrorental.data.achievements.RetroAchievementsUiState
 import com.rodrigomontenegro.retrorental.data.library.LibraryScanSummary
 import com.rodrigomontenegro.retrorental.data.library.LibrarySnapshotStore
+import com.rodrigomontenegro.retrorental.data.library.RomFolderAutoDetector
 import com.rodrigomontenegro.retrorental.data.library.RomFolderScanner
 import com.rodrigomontenegro.retrorental.data.library.RomHashService
 import com.rodrigomontenegro.retrorental.data.library.RomReviewStore
@@ -78,6 +79,7 @@ data class RetroRentalUiState(
 class RetroRentalViewModel(application: Application) : AndroidViewModel(application) {
     private val preferences = AppPreferences(application)
     private val scanner = RomFolderScanner(application)
+    private val folderAutoDetector = RomFolderAutoDetector(application)
     private val snapshotStore = LibrarySnapshotStore(application)
     private val hashService = RomHashService(application)
     private val reviewStore = RomReviewStore(application)
@@ -146,6 +148,68 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
         preferences.setSelectedPlatformIds(updated)
         _state.update { it.copy(selectedPlatformIds = updated) }
         if (_state.value.onboardingComplete) rescanLibrary()
+    }
+
+    fun setAllPlatforms(selected: Boolean) {
+        val updated = if (selected) {
+            InitialPlatforms.all.mapTo(mutableSetOf()) { it.id }
+        } else {
+            emptySet()
+        }
+        preferences.setSelectedPlatformIds(updated)
+        _state.update {
+            it.copy(
+                selectedPlatformIds = updated,
+                launchMessage = if (selected) {
+                    "Se seleccionaron todas las consolas"
+                } else {
+                    "Se deseleccionaron todas las consolas"
+                },
+            )
+        }
+        if (_state.value.onboardingComplete) rescanLibrary()
+    }
+
+    fun autoDetectRomFolders(rootUri: Uri) {
+        runCatching {
+            getApplication<Application>().contentResolver.takePersistableUriPermission(
+                rootUri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION,
+            )
+        }
+        viewModelScope.launch {
+            _state.update {
+                it.copy(launchMessage = "Revisando carpetas y extensiones…")
+            }
+            val result = folderAutoDetector.detect(rootUri)
+            if (result.foldersByPlatformId.isEmpty()) {
+                _state.update {
+                    it.copy(
+                        launchMessage =
+                            "No se pudo reconocer ninguna consola. Podés elegirlas manualmente.",
+                    )
+                }
+                return@launch
+            }
+
+            result.foldersByPlatformId.forEach { (platformId, folders) ->
+                folders.forEach { folderUri ->
+                    preferences.addFolderUri(platformId, folderUri)
+                }
+            }
+            val detectedIds = result.foldersByPlatformId.keys
+            val updatedSelection = _state.value.selectedPlatformIds + detectedIds
+            preferences.setSelectedPlatformIds(updatedSelection)
+            refreshFolders()
+            _state.update {
+                it.copy(
+                    selectedPlatformIds = updatedSelection,
+                    launchMessage = "Detectadas " + detectedIds.size +
+                        if (detectedIds.size == 1) " consola" else " consolas",
+                )
+            }
+            rescanLibrary()
+        }
     }
 
     fun addFolder(platformId: String, uri: Uri) {
