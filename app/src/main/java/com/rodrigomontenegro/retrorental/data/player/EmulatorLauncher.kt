@@ -65,10 +65,16 @@ class EmulatorLauncher(private val context: Context) {
             uri,
             Intent.FLAG_GRANT_READ_URI_PERMISSION,
         )
+        val externalFiles = "/storage/emulated/0/Android/data/" +
+            emulator.packageName + "/files"
         val intent = Intent(Intent.ACTION_MAIN)
             .setClassName(emulator.packageName, activityName)
             .putExtra("ROM", retroArchRomArgument(uri))
             .putExtra("LIBRETRO", corePath)
+            .putExtra("CONFIGFILE", "$externalFiles/retroarch.cfg")
+            .putExtra("DATADIR", "/data/user/0/" + emulator.packageName)
+            .putExtra("SDCARD", Environment.getExternalStorageDirectory().absolutePath)
+            .putExtra("EXTERNAL", externalFiles)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
