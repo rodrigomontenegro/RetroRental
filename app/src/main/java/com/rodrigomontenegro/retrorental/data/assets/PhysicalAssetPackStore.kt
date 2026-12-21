@@ -162,7 +162,7 @@ class PhysicalAssetPackStore(private val context: Context) {
     }
 
     private fun safeRelativePath(raw: String): String {
-        val normalized = raw.replace('\\\\', '/').trim()
+        val normalized = raw.replace(92.toChar(), '/').trim()
         require(normalized.isNotBlank()) { "Ruta vacía dentro del pack" }
         require(!normalized.startsWith("/") && !DRIVE_PATH.containsMatchIn(normalized)) {
             "No se permiten rutas absolutas"
