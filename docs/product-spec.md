@@ -149,14 +149,14 @@ Every step autosaves. Users may defer accounts, conflicts, or emulator setup; in
 
 ## MVP milestones
 
-1. Android and portable-domain foundation.
-2. Persisted onboarding.
-3. SAF folder scanning.
-4. Game identity and conflict review.
-5. Player registry and emulator launch tests.
-6. Stable shelf, rental, return, and history.
-7. Lazy metadata.
-8. RetroAchievements display.
-9. Declarative theme foundation.
-10. Accurate initial platform assets.
-11. Device testing and signed APK.
+- [x] Android and portable-domain foundation.
+- [x] Persisted onboarding.
+- [x] SAF folder scanning, multiple folders, and visible background progress.
+- [x] Game identity and conflict review.
+- [x] Player registry and emulator launch tests.
+- [x] Stable shelf, rental, return, and history.
+- [x] Lazy metadata pipeline, cache, status, provider attribution, and per-game retry.
+- [x] Optional RetroAchievements profile and recent-activity display.
+- [x] Declarative theme foundation with import, export, and editor.
+- [ ] Accurate initial platform assets. The technical rules are defined in `physical-asset-packs.md`; bundling waits for a verified source and redistribution policy.
+- [ ] Device matrix and signed release APK. Debug device testing is active; permanent signing identity and distribution channel remain to be chosen.
