@@ -3,6 +3,17 @@ plugins {
     alias(libs.plugins.compose.compiler)
 }
 
+val releaseStoreFilePath = providers.gradleProperty("RETRORENTAL_RELEASE_STORE_FILE").orNull
+val releaseStorePassword = providers.gradleProperty("RETRORENTAL_RELEASE_STORE_PASSWORD").orNull
+val releaseKeyAlias = providers.gradleProperty("RETRORENTAL_RELEASE_KEY_ALIAS").orNull
+val releaseKeyPassword = providers.gradleProperty("RETRORENTAL_RELEASE_KEY_PASSWORD").orNull
+val hasReleaseSigning = listOf(
+    releaseStoreFilePath,
+    releaseStorePassword,
+    releaseKeyAlias,
+    releaseKeyPassword,
+).all { !it.isNullOrBlank() }
+
 android {
     namespace = "com.rodrigomontenegro.retrorental"
     compileSdk {
@@ -15,8 +26,8 @@ android {
         applicationId = "com.rodrigomontenegro.retrorental"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
 
         val metadataProxyUrl = providers.gradleProperty("METADATA_PROXY_URL")
             .orElse("")
@@ -30,6 +41,24 @@ android {
             .replace("\"", "\\\"")
         buildConfigField("String", "METADATA_PROXY_URL", "\"$metadataProxyUrl\"")
         buildConfigField("String", "METADATA_PROXY_TOKEN", "\"$metadataProxyToken\"")
+    }
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(releaseStoreFilePath!!)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
+    buildTypes {
+        getByName("release") {
+            isMinifyEnabled = false
+            signingConfigs.findByName("release")?.let { signingConfig = it }
+        }
     }
 
     buildFeatures {
