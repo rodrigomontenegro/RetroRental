@@ -110,6 +110,7 @@ fun MainExperience(
     onTestPlayer: (String) -> Unit,
     onConnectRetroAchievements: (String, String) -> Unit,
     onDisconnectRetroAchievements: () -> Unit,
+    onRefreshRetroAchievements: () -> Unit,
     onSelectTheme: (String) -> Unit,
     onImportTheme: (Uri) -> Unit,
     onExportTheme: (Uri) -> Unit,
@@ -274,6 +275,7 @@ fun MainExperience(
                     onUpdate = onUpdateSettings,
                     onConnectRetroAchievements = onConnectRetroAchievements,
                     onDisconnectRetroAchievements = onDisconnectRetroAchievements,
+                    onRefreshRetroAchievements = onRefreshRetroAchievements,
                     onSelectTheme = onSelectTheme,
                     onImportTheme = onImportTheme,
                     onExportTheme = onExportTheme,
@@ -797,6 +799,7 @@ private fun SettingsPage(
     onUpdate: (RentalSettings) -> Unit,
     onConnectRetroAchievements: (String, String) -> Unit,
     onDisconnectRetroAchievements: () -> Unit,
+    onRefreshRetroAchievements: () -> Unit,
     onSelectTheme: (String) -> Unit,
     onImportTheme: (Uri) -> Unit,
     onExportTheme: (Uri) -> Unit,
@@ -931,7 +934,11 @@ private fun SettingsPage(
                 fontWeight = FontWeight.Bold,
             )
             Text(
-                "La Web API Key se cifra con el almacén seguro de Android.",
+                if (retroAchievements.configured) {
+                    "La Web API Key se cifra con el almacén seguro de Android."
+                } else {
+                    "Desactivado por defecto. Solo se conecta si ingresás tu cuenta."
+                },
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall,
             )
@@ -975,18 +982,52 @@ private fun SettingsPage(
             }
             retroAchievements.totalPoints?.let {
                 Text(
-                    it.toString() + " puntos",
+                    buildString {
+                        append(it)
+                        append(" puntos hardcore")
+                        retroAchievements.totalSoftcorePoints
+                            ?.takeIf { points -> points > 0 }
+                            ?.let { points -> append(" · ").append(points).append(" softcore") }
+                    },
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(bottom = 8.dp),
                 )
             }
+            retroAchievements.richPresence?.let {
+                Text(
+                    it,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(bottom = 4.dp),
+                )
+            }
+            retroAchievements.motto?.let {
+                Text(
+                    it,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+            }
             if (retroAchievements.connected) {
-                OutlinedButton(
-                    onClick = onDisconnectRetroAchievements,
+                Row(
                     modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text("Desconectar cuenta")
+                    Button(
+                        onClick = onRefreshRetroAchievements,
+                        enabled = !retroAchievements.isChecking,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(if (retroAchievements.isChecking) "Actualizando…" else "Actualizar")
+                    }
+                    OutlinedButton(
+                        onClick = onDisconnectRetroAchievements,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text("Desconectar")
+                    }
                 }
             } else {
                 Button(
@@ -1000,6 +1041,95 @@ private fun SettingsPage(
                 }
             }
         }
+        if (retroAchievements.connected && retroAchievements.recentGames.isNotEmpty()) {
+            item {
+                Text(
+                    "Jugados recientemente",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    retroAchievements.recentGames.forEach { game ->
+                        Card(
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            ),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(10.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                AchievementImage(game.imageUrl, game.title)
+                                Column(Modifier.weight(1f)) {
+                                    Text(game.title, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        game.consoleName,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        style = MaterialTheme.typography.labelMedium,
+                                    )
+                                    Text(
+                                        game.achievementsWon.toString() + "/" +
+                                            game.achievementsTotal + " logros · " +
+                                            game.hardcoreWon + " hardcore",
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        style = MaterialTheme.typography.bodySmall,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (retroAchievements.connected && retroAchievements.recentUnlocks.isNotEmpty()) {
+            item {
+                Text(
+                    "Logros recientes",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    retroAchievements.recentUnlocks.forEach { unlock ->
+                        Card(
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            ),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(10.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                AchievementImage(unlock.badgeUrl, unlock.title)
+                                Column(Modifier.weight(1f)) {
+                                    Text(unlock.title, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        unlock.gameTitle + " · " + unlock.points + " pts" +
+                                            if (unlock.hardcore) " · hardcore" else "",
+                                        color = MaterialTheme.colorScheme.primary,
+                                        style = MaterialTheme.typography.labelMedium,
+                                    )
+                                    if (unlock.description.isNotBlank()) {
+                                        Text(
+                                            unlock.description,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            style = MaterialTheme.typography.bodySmall,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
         item {
             ThemeSettings(
                 themes = themes,
@@ -1008,6 +1138,39 @@ private fun SettingsPage(
                 onImport = onImportTheme,
                 onExport = onExportTheme,
                 onCreate = onCreateTheme,
+            )
+        }
+    }
+}
+
+@Composable
+private fun AchievementImage(url: String?, description: String) {
+    Surface(
+        modifier = Modifier
+            .width(58.dp)
+            .height(58.dp),
+        color = MaterialTheme.colorScheme.surface,
+        shape = MaterialTheme.shapes.small,
+    ) {
+        if (url == null) {
+            Box(contentAlignment = Alignment.Center) {
+                Text("RA", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Black)
+            }
+        } else {
+            SubcomposeAsyncImage(
+                model = url,
+                contentDescription = description,
+                contentScale = ContentScale.Crop,
+                loading = {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text("…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                },
+                error = {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text("RA", color = MaterialTheme.colorScheme.primary)
+                    }
+                },
             )
         }
     }
