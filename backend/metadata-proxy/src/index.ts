@@ -111,7 +111,7 @@ async function fetchScreenScraper(
   input: MetadataRequest,
   env: Env,
 ): Promise<NormalizedMetadata> {
-  const systemId = input.systemId ?? systemIdFor(input.platformId, env);
+  const systemId = input.systemId ?? await systemIdFor(input.platformId, env);
   const params = new URLSearchParams({
     devid: env.SCREENSCRAPER_DEV_ID,
     devpassword: env.SCREENSCRAPER_DEV_PASSWORD,
@@ -156,14 +156,170 @@ async function fetchScreenScraper(
   };
 }
 
-function systemIdFor(platformId: string, env: Env): number {
-  const raw = JSON.parse(env.SCREEN_SCRAPER_SYSTEM_MAP) as Record<string, unknown>;
-  const value = Number(raw[platformId]);
-  if (!Number.isInteger(value) || value <= 0) {
-    throw new Error("No ScreenScraper system mapping for " + platformId);
+async function systemIdFor(platformId: string, env: Env): Promise<number> {
+  const overrides = parseSystemOverrides(env.SCREEN_SCRAPER_SYSTEM_MAP);
+  const overridden = Number(overrides[platformId]);
+  if (Number.isInteger(overridden) && overridden > 0) return overridden;
+
+  const aliases = new Set(
+    [platformId, ...(PLATFORM_ALIASES[platformId] ?? [])].map(normalizeSystemName),
+  );
+  const systems = await fetchOfficialSystems(env);
+  const exact = systems.find((system) =>
+    systemNames(system).some((name) => aliases.has(normalizeSystemName(name))),
+  );
+  const id = Number(exact?.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    throw new Error(
+      "No automatic ScreenScraper system match for " + platformId +
+        ". Add an override to SCREEN_SCRAPER_SYSTEM_MAP.",
+    );
   }
-  return value;
+  return id;
 }
+
+function parseSystemOverrides(raw: string): Record<string, unknown> {
+  if (!raw.trim()) return {};
+  const parsed = JSON.parse(raw) as unknown;
+  return objectValue(parsed) ?? {};
+}
+
+async function fetchOfficialSystems(env: Env): Promise<Record<string, unknown>[]> {
+  const cache = (caches as unknown as { default: Cache }).default;
+  const cacheKey = new Request("https://cache.retrorental.invalid/screenscraper/systems-v1");
+  const cached = await cache.match(cacheKey);
+  if (cached) return findSystems(await cached.json());
+
+  const params = new URLSearchParams({
+    devid: env.SCREENSCRAPER_DEV_ID,
+    devpassword: env.SCREENSCRAPER_DEV_PASSWORD,
+    softname: env.SOFTWARE_NAME,
+    output: "json",
+  });
+  if (env.SCREENSCRAPER_USER) params.set("ssid", env.SCREENSCRAPER_USER);
+  if (env.SCREENSCRAPER_USER_PASSWORD) {
+    params.set("sspassword", env.SCREENSCRAPER_USER_PASSWORD);
+  }
+  const response = await fetch(
+    "https://api.screenscraper.fr/api2/systemesListe.php?" + params.toString(),
+    { headers: { Accept: "application/json" } },
+  );
+  if (!response.ok) throw new Error("ScreenScraper systems HTTP " + response.status);
+  const body = await response.text();
+  const parsed = JSON.parse(body) as unknown;
+  const systems = findSystems(parsed);
+  if (systems.length === 0) throw new Error("ScreenScraper returned no systems");
+
+  await cache.put(
+    cacheKey,
+    new Response(body, {
+      headers: {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "public, max-age=604800",
+      },
+    }),
+  );
+  return systems;
+}
+
+function findSystems(value: unknown): Record<string, unknown>[] {
+  if (Array.isArray(value)) return value.flatMap(findSystems);
+  const object = objectValue(value);
+  if (!object) return [];
+  const id = Number(object.id);
+  if (
+    Number.isInteger(id) &&
+    id > 0 &&
+    (object.noms != null || object.extensions != null || object.supporttype != null)
+  ) {
+    return [object];
+  }
+  return Object.values(object).flatMap(findSystems);
+}
+
+function systemNames(system: Record<string, unknown>): string[] {
+  const names = objectValue(system.noms);
+  return [
+    stringValue(system.nom),
+    stringValue(system.name),
+    ...(names ? Object.values(names).map(stringValue) : []),
+  ].filter((value): value is string => value != null);
+}
+
+function normalizeSystemName(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "");
+}
+
+const PLATFORM_ALIASES: Record<string, string[]> = {
+  nes: ["Nintendo Entertainment System", "Famicom"],
+  fds: ["Famicom Disk System"],
+  snes: ["Super Nintendo", "Super Famicom"],
+  n64: ["Nintendo 64"],
+  virtualboy: ["Virtual Boy"],
+  gb: ["Game Boy"],
+  gbc: ["Game Boy Color"],
+  gba: ["Game Boy Advance"],
+  nds: ["Nintendo DS"],
+  "3ds": ["Nintendo 3DS"],
+  gamecube: ["Nintendo GameCube"],
+  wiiu: ["Nintendo Wii U"],
+  switch: ["Nintendo Switch"],
+  sg1000: ["Sega SG-1000"],
+  mastersystem: ["Sega Master System"],
+  gamegear: ["Sega Game Gear"],
+  megadrive: ["Mega Drive", "Genesis", "Sega Genesis"],
+  segacd: ["Sega CD", "Mega-CD"],
+  sega32x: ["Sega 32X"],
+  saturn: ["Sega Saturn"],
+  dreamcast: ["Sega Dreamcast"],
+  psx: ["PlayStation", "Sony PlayStation"],
+  ps2: ["PlayStation 2"],
+  psp: ["PlayStation Portable"],
+  psvita: ["PlayStation Vita"],
+  ps3: ["PlayStation 3"],
+  xbox: ["Microsoft Xbox"],
+  xbox360: ["Xbox 360"],
+  pcengine: ["PC Engine", "TurboGrafx-16"],
+  pcenginecd: ["PC Engine CD", "TurboGrafx-CD"],
+  pcfx: ["PC-FX"],
+  neogeo: ["Neo Geo AES", "Neo Geo MVS"],
+  neogeocd: ["Neo Geo CD"],
+  ngp: ["Neo Geo Pocket"],
+  ngpc: ["Neo Geo Pocket Color"],
+  atari2600: ["Atari 2600"],
+  atari5200: ["Atari 5200"],
+  atari7800: ["Atari 7800"],
+  atarilynx: ["Atari Lynx"],
+  atarijaguar: ["Atari Jaguar"],
+  atarijaguarcd: ["Atari Jaguar CD"],
+  wonderswan: ["WonderSwan"],
+  wonderswancolor: ["WonderSwan Color"],
+  "3do": ["3DO Interactive Multiplayer"],
+  colecovision: ["ColecoVision"],
+  intellivision: ["Intellivision"],
+  odyssey2: ["Magnavox Odyssey 2", "Videopac G7000"],
+  vectrex: ["Vectrex"],
+  supervision: ["Watara Supervision"],
+  megaduck: ["Mega Duck", "Cougar Boy"],
+  naomi: ["Sega NAOMI"],
+  atomiswave: ["Sammy Atomiswave"],
+  amiga: ["Commodore Amiga"],
+  amigacd32: ["Amiga CD32"],
+  c64: ["Commodore 64"],
+  msx: ["MSX", "MSX2"],
+  zxspectrum: ["ZX Spectrum"],
+  amstradcpc: ["Amstrad CPC"],
+  apple2: ["Apple II"],
+  pc98: ["NEC PC-98"],
+  x68000: ["Sharp X68000"],
+  fmtowns: ["FM Towns"],
+  dos: ["MS-DOS", "DOS"],
+  pico8: ["PICO-8"],
+};
 
 function findGame(payload: Record<string, unknown>): Record<string, unknown> | null {
   const response = objectValue(payload.response);
