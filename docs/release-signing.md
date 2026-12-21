@@ -21,10 +21,9 @@ Keep an offline backup of the original keystore and passwords. Losing the key me
 
 The current application ID is `com.rodrigomontenegro.retrorental`. It must be considered permanent before the first public signed release. The prepared initial public version is `0.2.0` with version code `2`.
 
-## Pending owner decisions
+## Confirmed release policy
 
-Before creating the key and the first tag, confirm:
-
-1. Keep the current application ID or choose a different permanent ID.
-2. Distribute initially through GitHub Releases, Google Play, or both.
-3. Store the primary keystore backup locally, in a password manager, or in another encrypted vault.
+- Keep the permanent application ID `com.rodrigomontenegro.retrorental`.
+- Distribute the first public releases through GitHub Releases.
+- Create one permanent release key, keep an encrypted offline backup, and store its passwords in a password manager.
+- Do not create the first public tag until the four GitHub Actions secrets are configured and the backup has been tested.
