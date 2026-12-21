@@ -57,7 +57,7 @@ METADATA_PROXY_TOKEN=the_same_app_token
 ```
 
 These properties belong in the local Gradle user configuration or another ignored local file.
-7. Before a public release, replace the shared app token with Play Integrity attestation or another per-installation authorization mechanism.
+6. Before a public release, replace the shared app token with Play Integrity attestation or another per-installation authorization mechanism.
 
 ## Security notes
 
