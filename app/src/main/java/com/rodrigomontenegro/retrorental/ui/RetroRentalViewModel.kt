@@ -7,8 +7,10 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.rodrigomontenegro.retrorental.data.AppPreferences
 import com.rodrigomontenegro.retrorental.data.achievements.RetroAchievementsClient
+import com.rodrigomontenegro.retrorental.data.achievements.RetroAchievementsCacheStore
 import com.rodrigomontenegro.retrorental.data.achievements.RetroAchievementsCredentials
 import com.rodrigomontenegro.retrorental.data.achievements.RetroAchievementsCredentialsStore
+import com.rodrigomontenegro.retrorental.data.achievements.RetroAchievementsDashboard
 import com.rodrigomontenegro.retrorental.data.achievements.RetroAchievementsUiState
 import com.rodrigomontenegro.retrorental.data.library.LibraryScanSummary
 import com.rodrigomontenegro.retrorental.data.library.LibrarySnapshotStore
@@ -50,6 +52,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
+private const val RETRO_ACHIEVEMENTS_CACHE_MILLIS = 15 * 60 * 1_000L
 
 data class RetroRentalUiState(
     val onboardingPage: Int = 0,
@@ -95,6 +99,7 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
     private val metadataProxyClient = MetadataProxyClient()
     private val metadataRequestPlanner = MetadataRequestPlanner()
     private val retroAchievementsClient = RetroAchievementsClient()
+    private val retroAchievementsCacheStore = RetroAchievementsCacheStore(application)
     private val retroAchievementsCredentialsStore =
         RetroAchievementsCredentialsStore(application)
     private val themeStore = ThemeStore(application)
@@ -384,6 +389,7 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
 
     fun disconnectRetroAchievements() {
         retroAchievementsCredentialsStore.clear()
+        retroAchievementsCacheStore.clear()
         _state.update {
             it.copy(
                 retroAchievements = RetroAchievementsUiState(
@@ -391,6 +397,11 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
                 ),
             )
         }
+    }
+
+    fun refreshRetroAchievementsActivity() {
+        val credentials = retroAchievementsCredentialsStore.load() ?: return
+        validateRetroAchievements(credentials, saveOnSuccess = false)
     }
 
     fun updateRentalSettings(settings: RentalSettings) {
@@ -751,7 +762,26 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
                 ),
             )
         }
-        validateRetroAchievements(credentials, saveOnSuccess = false)
+        viewModelScope.launch {
+            val cached = retroAchievementsCacheStore.load()
+                ?.takeIf { it.profile.username.equals(credentials.username, ignoreCase = true) }
+            if (cached != null) {
+                _state.update {
+                    it.copy(
+                        retroAchievements = cached.toUiState(
+                            isChecking = !cached.isFresh(),
+                            message = if (cached.isFresh()) {
+                                "Actividad actualizada"
+                            } else {
+                                "Mostrando actividad guardada; actualizando…"
+                            },
+                        ),
+                    )
+                }
+                if (cached.isFresh()) return@launch
+            }
+            validateRetroAchievements(credentials, saveOnSuccess = false)
+        }
     }
 
     private fun validateRetroAchievements(
@@ -769,29 +799,30 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
             )
         }
         viewModelScope.launch {
-            retroAchievementsClient.profile(credentials)
-                .onSuccess { profile ->
+            retroAchievementsClient.dashboard(credentials)
+                .onSuccess { dashboard ->
                     if (saveOnSuccess) retroAchievementsCredentialsStore.save(credentials)
+                    retroAchievementsCacheStore.save(dashboard)
                     _state.update {
                         it.copy(
-                            retroAchievements = RetroAchievementsUiState(
-                                username = profile.username,
-                                configured = true,
-                                connected = true,
-                                isChecking = false,
-                                totalPoints = profile.totalPoints,
-                                message = "Cuenta conectada",
+                            retroAchievements = dashboard.toUiState(
+                                message = if (saveOnSuccess) {
+                                    "Cuenta conectada"
+                                } else {
+                                    "Actividad actualizada"
+                                },
                             ),
                         )
                     }
                 }
                 .onFailure { error ->
                     _state.update {
+                        val previous = it.retroAchievements
                         it.copy(
-                            retroAchievements = RetroAchievementsUiState(
+                            retroAchievements = previous.copy(
                                 username = credentials.username,
-                                configured = !saveOnSuccess,
-                                connected = false,
+                                configured = previous.configured || !saveOnSuccess,
+                                connected = previous.connected,
                                 isChecking = false,
                                 message = error.message ?: "No se pudo conectar",
                             ),
@@ -800,6 +831,28 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
                 }
         }
     }
+
+    private fun RetroAchievementsDashboard.toUiState(
+        isChecking: Boolean = false,
+        message: String,
+    ) = RetroAchievementsUiState(
+        username = profile.username,
+        configured = true,
+        connected = true,
+        isChecking = isChecking,
+        totalPoints = profile.totalPoints,
+        totalSoftcorePoints = profile.totalSoftcorePoints,
+        motto = profile.motto,
+        avatarUrl = profile.avatarUrl,
+        richPresence = profile.richPresence,
+        recentGames = recentGames,
+        recentUnlocks = recentUnlocks,
+        lastUpdatedMillis = fetchedAtMillis,
+        message = message,
+    )
+
+    private fun RetroAchievementsDashboard.isFresh(): Boolean =
+        System.currentTimeMillis() - fetchedAtMillis < RETRO_ACHIEVEMENTS_CACHE_MILLIS
 
     private fun refreshEmulators() {
         _state.update {
