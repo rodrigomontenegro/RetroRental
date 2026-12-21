@@ -1,6 +1,8 @@
 package com.rodrigomontenegro.retrorental.ui.main
 
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -59,6 +61,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import coil3.compose.SubcomposeAsyncImage
 import com.rodrigomontenegro.retrorental.data.achievements.RetroAchievementsUiState
+import com.rodrigomontenegro.retrorental.data.assets.PhysicalAssetPack
 import com.rodrigomontenegro.retrorental.data.library.LibraryScanSummary
 import com.rodrigomontenegro.retrorental.data.metadata.GameMetadata
 import com.rodrigomontenegro.retrorental.data.metadata.MetadataLoadState
@@ -96,6 +99,7 @@ fun MainExperience(
     selectedPlayerIds: Map<String, String>,
     launchMessage: String?,
     retroAchievements: RetroAchievementsUiState,
+    physicalAssetPacks: List<PhysicalAssetPack>,
     themes: List<ThemeDefinition>,
     selectedTheme: ThemeDefinition,
     message: String?,
@@ -116,6 +120,7 @@ fun MainExperience(
     onDisconnectRetroAchievements: () -> Unit,
     onRefreshRetroAchievements: () -> Unit,
     onRefreshGameMetadata: (String) -> Unit,
+    onImportPhysicalAssetPack: (Uri) -> Unit,
     onSelectTheme: (String) -> Unit,
     onImportTheme: (Uri) -> Unit,
     onExportTheme: (Uri) -> Unit,
@@ -281,12 +286,14 @@ fun MainExperience(
                     settings = rentalSettings,
                     selectedPlatformIds = selectedPlatformIds,
                     retroAchievements = retroAchievements,
+                    physicalAssetPacks = physicalAssetPacks,
                     themes = themes,
                     selectedTheme = selectedTheme,
                     onUpdate = onUpdateSettings,
                     onConnectRetroAchievements = onConnectRetroAchievements,
                     onDisconnectRetroAchievements = onDisconnectRetroAchievements,
                     onRefreshRetroAchievements = onRefreshRetroAchievements,
+                    onImportPhysicalAssetPack = onImportPhysicalAssetPack,
                     onSelectTheme = onSelectTheme,
                     onImportTheme = onImportTheme,
                     onExportTheme = onExportTheme,
@@ -877,12 +884,14 @@ private fun SettingsPage(
     settings: RentalSettings,
     selectedPlatformIds: Set<String>,
     retroAchievements: RetroAchievementsUiState,
+    physicalAssetPacks: List<PhysicalAssetPack>,
     themes: List<ThemeDefinition>,
     selectedTheme: ThemeDefinition,
     onUpdate: (RentalSettings) -> Unit,
     onConnectRetroAchievements: (String, String) -> Unit,
     onDisconnectRetroAchievements: () -> Unit,
     onRefreshRetroAchievements: () -> Unit,
+    onImportPhysicalAssetPack: (Uri) -> Unit,
     onSelectTheme: (String) -> Unit,
     onImportTheme: (Uri) -> Unit,
     onExportTheme: (Uri) -> Unit,
@@ -902,6 +911,10 @@ private fun SettingsPage(
         mutableStateOf(retroAchievements.username)
     }
     var raApiKey by rememberSaveable { mutableStateOf("") }
+
+    val physicalPackImporter = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri -> if (uri != null) onImportPhysicalAssetPack(uri) }
 
     LazyColumn(
         modifier = Modifier.padding(top = 16.dp),
@@ -1209,6 +1222,68 @@ private fun SettingsPage(
                                 }
                             }
                         }
+                    }
+                }
+            }
+        }
+        item {
+            Text(
+                "Packs de objetos físicos",
+                modifier = Modifier.padding(top = 20.dp, bottom = 4.dp),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                "Importá ilustraciones 2D originales con manifest, licencia y atribución.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+            OutlinedButton(
+                onClick = {
+                    physicalPackImporter.launch(
+                        arrayOf("application/zip", "application/x-zip-compressed"),
+                    )
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Importar pack ZIP")
+            }
+        }
+        if (physicalAssetPacks.isEmpty()) {
+            item {
+                Text(
+                    "No hay packs físicos instalados. La app seguirá usando carátulas y texto.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        } else {
+            items(physicalAssetPacks, key = { "physical-pack-" + it.id }) { pack ->
+                val platformName = InitialPlatforms.find(pack.platformId)?.displayName
+                    ?: pack.platformId
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    ),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                        Text(pack.name, fontWeight = FontWeight.Bold)
+                        Text(
+                            platformName + " · " + pack.region,
+                            color = MaterialTheme.colorScheme.primary,
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                        Text(
+                            pack.attribution + " · " + pack.license,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
                     }
                 }
             }

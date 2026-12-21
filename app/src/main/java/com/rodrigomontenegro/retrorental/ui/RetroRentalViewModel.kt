@@ -6,6 +6,8 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.rodrigomontenegro.retrorental.data.AppPreferences
+import com.rodrigomontenegro.retrorental.data.assets.PhysicalAssetPack
+import com.rodrigomontenegro.retrorental.data.assets.PhysicalAssetPackStore
 import com.rodrigomontenegro.retrorental.data.achievements.RetroAchievementsClient
 import com.rodrigomontenegro.retrorental.data.achievements.RetroAchievementsCacheStore
 import com.rodrigomontenegro.retrorental.data.achievements.RetroAchievementsCredentials
@@ -80,6 +82,7 @@ data class RetroRentalUiState(
     val rentalSettings: RentalSettings = RentalSettings(),
     val rentalsThisVisit: Int = 0,
     val retroAchievements: RetroAchievementsUiState = RetroAchievementsUiState(),
+    val physicalAssetPacks: List<PhysicalAssetPack> = emptyList(),
     val themes: List<ThemeDefinition> = emptyList(),
     val selectedTheme: ThemeDefinition = BuiltInThemes.videoStore,
 )
@@ -107,11 +110,13 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
     private val retroAchievementsCredentialsStore =
         RetroAchievementsCredentialsStore(application)
     private val themeStore = ThemeStore(application)
+    private val physicalAssetPackStore = PhysicalAssetPackStore(application)
 
     private val initialSelectedPlatforms = preferences.selectedPlatformIds()
     private val initialRentalSettings = rentalSettingsStore.load()
     private val initialThemes = themeStore.themes()
     private val initialTheme = themeStore.selected()
+    private val initialPhysicalAssetPacks = physicalAssetPackStore.installed()
     private val _state = MutableStateFlow(
         RetroRentalUiState(
             onboardingPage = preferences.onboardingPage().coerceIn(0, 6),
@@ -120,6 +125,7 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
             metadataProviderConfigured = metadataProxyClient.isConfigured,
             themes = initialThemes,
             selectedTheme = initialTheme,
+            physicalAssetPacks = initialPhysicalAssetPacks,
             selectedPlatformIds = initialSelectedPlatforms,
             folderUris = InitialPlatforms.all.associate { platform ->
                 platform.id to preferences.folderUris(platform.id)
@@ -290,6 +296,27 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
             _state.update { it.copy(selectedTheme = selected, storeMessage = "Tema aplicado") }
         }.onFailure { error ->
             _state.update { it.copy(storeMessage = error.message ?: "No se pudo aplicar el tema") }
+        }
+    }
+
+    fun importPhysicalAssetPack(uri: Uri) {
+        viewModelScope.launch {
+            physicalAssetPackStore.import(uri)
+                .onSuccess { pack ->
+                    _state.update {
+                        it.copy(
+                            physicalAssetPacks = physicalAssetPackStore.installed(),
+                            storeMessage = "Pack físico importado: " + pack.name,
+                        )
+                    }
+                }
+                .onFailure { error ->
+                    _state.update {
+                        it.copy(
+                            storeMessage = error.message ?: "No se pudo importar el pack físico",
+                        )
+                    }
+                }
         }
     }
 
