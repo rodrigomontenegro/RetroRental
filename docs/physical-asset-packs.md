@@ -60,12 +60,8 @@ The first verified wave is NES, SNES, Mega Drive / Genesis, Game Boy, Game Boy C
 
 After that, production follows the complete platform registry rather than a hard-coded visual shortlist: every practical console, handheld, arcade family, and home-computer platform is eligible. Optical, cartridge, card, floppy, cassette, arcade-board, and digital-only systems need distinct presentation rules.
 
-## Source decision still required
+## Confirmed source policy
 
-Before bundling the first visual pack, the project owner must choose one of these sourcing policies:
+RetroRental will use commissioned or otherwise original, reference-accurate 2D artwork with explicit redistribution rights. Imported community packs remain supported and labeled, but built-in assets require project review. The production acceptance criteria are defined in `asset-production-brief.md`.
 
-1. Commission original, reference-accurate 2D artwork with redistribution rights.
-2. Use permissively licensed photographs/scans with recorded provenance.
-3. Ship no branded physical assets and let users import community packs.
-
-Until that choice is made, the production app deliberately uses cover art and text instead of lookalikes.
+Until a reviewed original pack exists, the app deliberately uses cover art and text instead of lookalikes.
