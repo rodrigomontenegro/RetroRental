@@ -24,16 +24,9 @@ The platform registry is designed to expand to every system supported by an exte
 
 ## Status
 
-Early MVP development.
+The functional MVP now covers onboarding, multiple ROM folders, incremental import and duplicate review, the rotating rental loop, emulator discovery and launching, lazy metadata states, optional RetroAchievements, and importable themes.
 
-The first vertical slice covers:
-
-1. First-run onboarding.
-2. Platform and ROM folder configuration.
-3. Local library import.
-4. A constrained rotating store selection.
-5. Renting and returning games.
-6. Launching ROMs through configurable Android emulator intents.
+The remaining release gates are verified platform-accurate physical asset sources, broader device testing, and a permanent Android signing identity.
 
 See [docs/product-spec.md](docs/product-spec.md) once the initial project foundation is merged.
 
