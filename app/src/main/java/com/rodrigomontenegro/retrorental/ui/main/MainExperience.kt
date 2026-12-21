@@ -61,6 +61,8 @@ import coil3.compose.SubcomposeAsyncImage
 import com.rodrigomontenegro.retrorental.data.achievements.RetroAchievementsUiState
 import com.rodrigomontenegro.retrorental.data.library.LibraryScanSummary
 import com.rodrigomontenegro.retrorental.data.metadata.GameMetadata
+import com.rodrigomontenegro.retrorental.data.metadata.MetadataLoadState
+import com.rodrigomontenegro.retrorental.data.metadata.MetadataLoadStatus
 import com.rodrigomontenegro.retrorental.data.player.EmulatorDefinition
 import com.rodrigomontenegro.retrorental.data.player.InstalledAppInfo
 import com.rodrigomontenegro.retrorental.data.store.LibraryGame
@@ -82,6 +84,8 @@ fun MainExperience(
     scanSummary: LibraryScanSummary,
     metadataByGameId: Map<String, GameMetadata>,
     metadataQueuedCount: Int,
+    metadataStates: Map<String, MetadataLoadState>,
+    metadataProviderConfigured: Boolean,
     rentalSettings: RentalSettings,
     rentalsThisVisit: Int,
     pendingConflicts: List<RomConflict>,
@@ -111,6 +115,7 @@ fun MainExperience(
     onConnectRetroAchievements: (String, String) -> Unit,
     onDisconnectRetroAchievements: () -> Unit,
     onRefreshRetroAchievements: () -> Unit,
+    onRefreshGameMetadata: (String) -> Unit,
     onSelectTheme: (String) -> Unit,
     onImportTheme: (Uri) -> Unit,
     onExportTheme: (Uri) -> Unit,
@@ -235,6 +240,9 @@ fun MainExperience(
                     rentalState = rentalState,
                     gamesById = gamesById,
                     metadataByGameId = metadataByGameId,
+                    metadataStates = metadataStates,
+                    metadataProviderConfigured = metadataProviderConfigured,
+                    onRefreshGameMetadata = onRefreshGameMetadata,
                     onPlay = onPlay,
                     onReturn = { id -> returningGame = gamesById[id] },
                     onSetReplayEnabled = onSetReplayEnabled,
@@ -244,6 +252,9 @@ fun MainExperience(
                     activeIds = rentalState.activeRentals.mapTo(mutableSetOf()) { it.gameId },
                     gamesById = gamesById,
                     metadataByGameId = metadataByGameId,
+                    metadataStates = metadataStates,
+                    metadataProviderConfigured = metadataProviderConfigured,
+                    onRefreshGameMetadata = onRefreshGameMetadata,
                     maxActiveRentals = rentalSettings.maxActiveRentals,
                     rentalsRemainingThisVisit =
                         (rentalSettings.maxRentalsPerVisit - rentalsThisVisit).coerceAtLeast(0),
@@ -311,9 +322,12 @@ private fun RentalsPage(
     rentalState: RentalStoreState,
     gamesById: Map<String, LibraryGame>,
     metadataByGameId: Map<String, GameMetadata>,
+    metadataStates: Map<String, MetadataLoadState>,
+    metadataProviderConfigured: Boolean,
     onPlay: (String) -> Unit,
     onReturn: (String) -> Unit,
     onSetReplayEnabled: (String, Boolean) -> Unit,
+    onRefreshGameMetadata: (String) -> Unit,
 ) {
     val rentals = rentalState.activeRentals.mapNotNull { gamesById[it.gameId] }
     val latestHistory = rentalState.history
@@ -349,7 +363,13 @@ private fun RentalsPage(
                 )
             }
             items(rentals, key = { "active-" + it.id }) { game ->
-                GameCard(game, metadataByGameId[game.id]) {
+                GameCard(
+                    game = game,
+                    metadata = metadataByGameId[game.id],
+                    metadataState = metadataStates[game.id],
+                    metadataProviderConfigured = metadataProviderConfigured,
+                    onRefreshMetadata = { onRefreshGameMetadata(game.id) },
+                ) {
                     Button(onClick = { onPlay(game.id) }) { Text("Jugar") }
                     OutlinedButton(onClick = { onReturn(game.id) }) { Text("Devolver") }
                 }
@@ -367,7 +387,13 @@ private fun RentalsPage(
             }
             items(latestHistory, key = { "history-" + it.first.gameId }) { (entry, game) ->
                 val progress = rentalState.progress[game.id]
-                GameCard(game, metadataByGameId[game.id]) {
+                GameCard(
+                    game = game,
+                    metadata = metadataByGameId[game.id],
+                    metadataState = metadataStates[game.id],
+                    metadataProviderConfigured = metadataProviderConfigured,
+                    onRefreshMetadata = { onRefreshGameMetadata(game.id) },
+                ) {
                     Text(
                         when (entry.outcome) {
                             ReturnOutcome.Completed -> "Terminado"
@@ -407,9 +433,12 @@ private fun StorePage(
     activeIds: Set<String>,
     gamesById: Map<String, LibraryGame>,
     metadataByGameId: Map<String, GameMetadata>,
+    metadataStates: Map<String, MetadataLoadState>,
+    metadataProviderConfigured: Boolean,
     maxActiveRentals: Int,
     rentalsRemainingThisVisit: Int,
     onRent: (String) -> Unit,
+    onRefreshGameMetadata: (String) -> Unit,
 ) {
     val stock = stockIds.mapNotNull(gamesById::get)
     val freeRentalSlots = (maxActiveRentals - activeIds.size).coerceAtLeast(0)
@@ -456,7 +485,13 @@ private fun StorePage(
         }
         items(stock, key = { it.id }) { game ->
             val rented = game.id in activeIds
-            GameCard(game, metadataByGameId[game.id]) {
+            GameCard(
+                game = game,
+                metadata = metadataByGameId[game.id],
+                metadataState = metadataStates[game.id],
+                metadataProviderConfigured = metadataProviderConfigured,
+                onRefreshMetadata = { onRefreshGameMetadata(game.id) },
+            ) {
                 Button(
                     onClick = { onRent(game.id) },
                     enabled = !rented &&
@@ -474,6 +509,9 @@ private fun StorePage(
 private fun GameCard(
     game: LibraryGame,
     metadata: GameMetadata?,
+    metadataState: MetadataLoadState?,
+    metadataProviderConfigured: Boolean,
+    onRefreshMetadata: () -> Unit,
     actions: @Composable () -> Unit,
 ) {
     var showDetails by remember(game.id) { mutableStateOf(false) }
@@ -517,7 +555,12 @@ private fun GameCard(
                     metadata?.developer,
                 ).joinToString(" · ")
                 Text(
-                    text = details.ifBlank { "Sin metadata todavía" },
+                    text = when (metadataState?.status) {
+                        MetadataLoadStatus.Loading -> "Descargando ficha…"
+                        MetadataLoadStatus.Queued -> "Ficha en espera"
+                        MetadataLoadStatus.Failed -> "No se pudo descargar la ficha"
+                        else -> details.ifBlank { "Sin metadata todavía" }
+                    },
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -534,6 +577,9 @@ private fun GameCard(
             game = game,
             platformName = platformName,
             metadata = metadata,
+            metadataState = metadataState,
+            metadataProviderConfigured = metadataProviderConfigured,
+            onRefreshMetadata = onRefreshMetadata,
             onDismiss = { showDetails = false },
         )
     }
@@ -544,6 +590,9 @@ private fun GameDetailsDialog(
     game: LibraryGame,
     platformName: String,
     metadata: GameMetadata?,
+    metadataState: MetadataLoadState?,
+    metadataProviderConfigured: Boolean,
+    onRefreshMetadata: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val facts = listOfNotNull(
@@ -607,10 +656,44 @@ private fun GameDetailsDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium,
                 )
+                metadata?.provider?.takeIf { it.isNotBlank() }?.let { provider ->
+                    Text(
+                        "Información: " + provider,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                }
+                metadataState?.message?.let { error ->
+                    Text(
+                        error,
+                        color = if (metadataState.status == MetadataLoadStatus.Failed) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
             }
         },
         confirmButton = {
             TextButton(onClick = onDismiss) { Text("Cerrar") }
+        },
+        dismissButton = {
+            if (metadataProviderConfigured) {
+                TextButton(
+                    onClick = onRefreshMetadata,
+                    enabled = metadataState?.status != MetadataLoadStatus.Loading,
+                ) {
+                    Text(
+                        when (metadataState?.status) {
+                            MetadataLoadStatus.Failed -> "Reintentar"
+                            MetadataLoadStatus.Loading -> "Descargando…"
+                            else -> "Actualizar ficha"
+                        },
+                    )
+                }
+            }
         },
     )
 }
