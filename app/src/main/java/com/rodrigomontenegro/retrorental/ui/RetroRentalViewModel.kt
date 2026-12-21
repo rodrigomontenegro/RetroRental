@@ -20,6 +20,8 @@ import com.rodrigomontenegro.retrorental.data.library.RomHashService
 import com.rodrigomontenegro.retrorental.data.library.RomReviewStore
 import com.rodrigomontenegro.retrorental.data.metadata.GameMetadata
 import com.rodrigomontenegro.retrorental.data.metadata.MetadataCacheStore
+import com.rodrigomontenegro.retrorental.data.metadata.MetadataLoadState
+import com.rodrigomontenegro.retrorental.data.metadata.MetadataLoadStatus
 import com.rodrigomontenegro.retrorental.data.metadata.MetadataProxyClient
 import com.rodrigomontenegro.retrorental.data.player.EmulatorDefinition
 import com.rodrigomontenegro.retrorental.data.player.EmulatorDiscovery
@@ -73,6 +75,8 @@ data class RetroRentalUiState(
     val storeMessage: String? = null,
     val metadataByGameId: Map<String, GameMetadata> = emptyMap(),
     val metadataRequestIds: List<String> = emptyList(),
+    val metadataStates: Map<String, MetadataLoadState> = emptyMap(),
+    val metadataProviderConfigured: Boolean = false,
     val rentalSettings: RentalSettings = RentalSettings(),
     val rentalsThisVisit: Int = 0,
     val retroAchievements: RetroAchievementsUiState = RetroAchievementsUiState(),
@@ -113,6 +117,7 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
             onboardingPage = preferences.onboardingPage().coerceIn(0, 6),
             onboardingComplete = preferences.onboardingComplete(),
             rentalSettings = initialRentalSettings,
+            metadataProviderConfigured = metadataProxyClient.isConfigured,
             themes = initialThemes,
             selectedTheme = initialTheme,
             selectedPlatformIds = initialSelectedPlatforms,
@@ -404,6 +409,17 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
         validateRetroAchievements(credentials, saveOnSuccess = false)
     }
 
+    fun refreshGameMetadata(gameId: String) {
+        if (!metadataProxyClient.isConfigured) {
+            _state.update {
+                it.copy(storeMessage = "El servicio de scraping todavía no está configurado")
+            }
+            return
+        }
+        val game = _state.value.libraryGames.firstOrNull { it.id == gameId } ?: return
+        viewModelScope.launch { fetchMetadata(game) }
+    }
+
     fun updateRentalSettings(settings: RentalSettings) {
         val safe = settings.normalized()
         rentalSettingsStore.save(safe)
@@ -636,7 +652,7 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
             val cachedMetadata = metadataCacheStore.load()
                 .filterKeys { it in availableGameIds }
             val rentalState = prepareStore(libraryGames, cachedMetadata)
-            val metadataRequestIds = metadataRequestPlanner.plan(
+            val plannedMetadataRequestIds = metadataRequestPlanner.plan(
                 stockGameIds = rentalState.stockGameIds,
                 activeRentalIds = rentalState.activeRentals.map { it.gameId },
                 cached = cachedMetadata.values.map { item ->
@@ -648,6 +664,22 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
                 },
                 nowMillis = System.currentTimeMillis(),
             )
+            val metadataRequestIds = if (metadataProxyClient.isConfigured) {
+                plannedMetadataRequestIds
+            } else {
+                emptyList()
+            }
+            val metadataStates = libraryGames.associate { game ->
+                game.id to when {
+                    cachedMetadata[game.id] != null -> MetadataLoadState(MetadataLoadStatus.Ready)
+                    game.id in metadataRequestIds -> MetadataLoadState(MetadataLoadStatus.Queued)
+                    !metadataProxyClient.isConfigured -> MetadataLoadState(
+                        MetadataLoadStatus.Disabled,
+                        "Scraping desactivado hasta configurar el servicio",
+                    )
+                    else -> MetadataLoadState(MetadataLoadStatus.Idle)
+                }
+            }
 
             _state.update {
                 it.copy(
@@ -669,37 +701,67 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
                     rentalState = rentalState,
                     metadataByGameId = cachedMetadata,
                     metadataRequestIds = metadataRequestIds,
+                    metadataStates = metadataStates,
                 )
             }
-            refreshVisibleMetadata(libraryGames, metadataRequestIds, cachedMetadata)
+            refreshVisibleMetadata(libraryGames, metadataRequestIds)
         }
     }
 
     private suspend fun refreshVisibleMetadata(
         games: List<LibraryGame>,
         requestIds: List<String>,
-        cached: Map<String, GameMetadata>,
     ) {
         if (!metadataProxyClient.isConfigured || requestIds.isEmpty()) return
         val gamesById = games.associateBy { it.id }
-        val updated = cached.toMutableMap()
 
         requestIds.forEach { gameId ->
             val game = gamesById[gameId] ?: return@forEach
-            val sha1 = game.preferredRomSha1 ?: hashService.sha1(game.preferredRomUri)
-            if (sha1 == null) return@forEach
+            fetchMetadata(game)
+        }
+    }
 
-            metadataProxyClient.fetch(game, sha1)
-                .onSuccess { metadata ->
-                    updated[gameId] = metadata
-                    metadataCacheStore.save(updated.values)
-                    _state.update {
-                        it.copy(
-                            metadataByGameId = updated.toMap(),
-                            metadataRequestIds = it.metadataRequestIds - gameId,
-                        )
-                    }
+    private suspend fun fetchMetadata(game: LibraryGame) {
+        _state.update {
+            it.copy(
+                metadataStates = it.metadataStates +
+                    (game.id to MetadataLoadState(MetadataLoadStatus.Loading)),
+            )
+        }
+        val sha1 = game.preferredRomSha1 ?: hashService.sha1(game.preferredRomUri)
+        if (sha1 == null) {
+            markMetadataFailure(game.id, "No se pudo identificar el archivo de la ROM")
+            return
+        }
+
+        metadataProxyClient.fetch(game, sha1)
+            .onSuccess { metadata ->
+                val updated = _state.value.metadataByGameId + (game.id to metadata)
+                metadataCacheStore.save(updated.values)
+                _state.update {
+                    it.copy(
+                        metadataByGameId = updated,
+                        metadataRequestIds = it.metadataRequestIds - game.id,
+                        metadataStates = it.metadataStates +
+                            (game.id to MetadataLoadState(MetadataLoadStatus.Ready)),
+                    )
                 }
+            }
+            .onFailure { error ->
+                markMetadataFailure(
+                    game.id,
+                    error.message ?: "No se pudo descargar la ficha",
+                )
+            }
+    }
+
+    private fun markMetadataFailure(gameId: String, message: String) {
+        _state.update {
+            it.copy(
+                metadataRequestIds = it.metadataRequestIds - gameId,
+                metadataStates = it.metadataStates +
+                    (gameId to MetadataLoadState(MetadataLoadStatus.Failed, message)),
+            )
         }
     }
 
