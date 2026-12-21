@@ -61,6 +61,7 @@ fun RetroRentalApp(viewModel: RetroRentalViewModel = viewModel()) {
                 onTestPlayer = viewModel::testPlayer,
                 onConnectRetroAchievements = viewModel::connectRetroAchievements,
                 onDisconnectRetroAchievements = viewModel::disconnectRetroAchievements,
+                onRefreshRetroAchievements = viewModel::refreshRetroAchievementsActivity,
                 onSelectTheme = viewModel::selectTheme,
                 onImportTheme = viewModel::importTheme,
                 onExportTheme = viewModel::exportSelectedTheme,
