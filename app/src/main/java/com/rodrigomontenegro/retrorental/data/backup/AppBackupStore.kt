@@ -7,6 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import org.json.JSONTokener
 
 data class AppBackupSummary(
     val preferenceCount: Int,
@@ -91,7 +92,9 @@ class AppBackupStore(private val context: Context) {
                 require(value.toByteArray().size <= MAX_FILE_BYTES) {
                     "Un archivo de la copia excede el límite permitido"
                 }
-                JSONObject(value)
+                require(JSONTokener(value).nextValue() is org.json.JSON) {
+                    "Un archivo de datos de la copia no es JSON válido"
+                }
                 decodedFiles[name] = value
             }
 
