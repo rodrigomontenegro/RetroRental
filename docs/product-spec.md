@@ -160,4 +160,4 @@ Every step autosaves. Users may defer accounts, conflicts, or emulator setup; in
 - [x] Declarative theme foundation with import, export, and editor.
 - [ ] Accurate initial platform assets. The technical rules are defined in `physical-asset-packs.md`; bundling waits for a verified source and redistribution policy.
 - [x] Permanent Android signing identity and signed GitHub release APK.
-- [ ] Broader Android device and emulator compatibility matrix.
+- [ ] Broader Android device and emulator compatibility matrix. A privacy-safe diagnostic report can now be exported from Settings to collect device results without ROM paths, filenames, hashes, or credentials.

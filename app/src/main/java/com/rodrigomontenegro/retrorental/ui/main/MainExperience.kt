@@ -125,6 +125,7 @@ fun MainExperience(
     onImportPhysicalAssetPack: (Uri) -> Unit,
     onCheckForUpdates: () -> Unit,
     onOpenUpdateDownload: () -> Unit,
+    onExportDeviceDiagnostic: (Uri) -> Unit,
     onExportAppBackup: (Uri) -> Unit,
     onImportAppBackup: (Uri) -> Unit,
     onSelectTheme: (String) -> Unit,
@@ -311,6 +312,7 @@ fun MainExperience(
                     onImportPhysicalAssetPack = onImportPhysicalAssetPack,
                     onCheckForUpdates = onCheckForUpdates,
                     onOpenUpdateDownload = onOpenUpdateDownload,
+                    onExportDeviceDiagnostic = onExportDeviceDiagnostic,
                     onExportAppBackup = onExportAppBackup,
                     onImportAppBackup = onImportAppBackup,
                     onSelectTheme = onSelectTheme,
@@ -982,6 +984,7 @@ private fun SettingsPage(
     onImportPhysicalAssetPack: (Uri) -> Unit,
     onCheckForUpdates: () -> Unit,
     onOpenUpdateDownload: () -> Unit,
+    onExportDeviceDiagnostic: (Uri) -> Unit,
     onExportAppBackup: (Uri) -> Unit,
     onImportAppBackup: (Uri) -> Unit,
     onSelectTheme: (String) -> Unit,
@@ -1010,6 +1013,9 @@ private fun SettingsPage(
     val backupExporter = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json"),
     ) { uri -> if (uri != null) onExportAppBackup(uri) }
+    val diagnosticExporter = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri -> if (uri != null) onExportDeviceDiagnostic(uri) }
     val backupImporter = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
     ) { uri -> if (uri != null) onImportAppBackup(uri) }
@@ -1063,6 +1069,26 @@ private fun SettingsPage(
                     }
                 }
             }
+        }
+        item {
+            OutlinedButton(
+                onClick = {
+                    diagnosticExporter.launch(
+                        "RetroRental-device-report-" +
+                            System.currentTimeMillis() + ".json",
+                    )
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Exportar informe de compatibilidad")
+            }
+            Text(
+                "Incluye modelo, Android, cantidades y emuladores detectados. " +
+                    "No incluye rutas, nombres de ROMs, hashes ni credenciales.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.padding(top = 5.dp, bottom = 8.dp),
+            )
         }
         item {
             Text(
