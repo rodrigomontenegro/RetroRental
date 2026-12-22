@@ -98,7 +98,7 @@ Ship built-in templates, detect installed packages, allow per-platform and per-g
 
 Direct launching can only be guaranteed for emulators that expose an external activity, intent, URI, or documented integration. Other emulators may only be opened to their own UI.
 
-Future launcher integration should make the trip to and from an emulator feel continuous. Evaluate an optional Android Home/launcher mode and a lightweight return action; do not force-close emulator processes or create duplicate tasks merely to simulate continuity.
+Emulator intents are launched from the visible Android activity so compatible emulators remain in the same task and Back returns to RetroRental. Future launcher integration may add an optional Android Home mode and a lightweight return action for emulators that force a separate task; never force-close emulator processes or create duplicate tasks merely to simulate continuity.
 
 ## Initial platforms
 
