@@ -74,6 +74,7 @@ fun RetroRentalApp(viewModel: RetroRentalViewModel = viewModel()) {
                 onImportPhysicalAssetPack = viewModel::importPhysicalAssetPack,
                 onCheckForUpdates = viewModel::checkForUpdates,
                 onOpenUpdateDownload = viewModel::openUpdateDownload,
+                onExportDeviceDiagnostic = viewModel::exportDeviceDiagnostic,
                 onExportAppBackup = viewModel::exportAppBackup,
                 onImportAppBackup = viewModel::importAppBackup,
                 onSelectTheme = viewModel::selectTheme,
