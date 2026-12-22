@@ -121,6 +121,8 @@ fun MainExperience(
     onRefreshRetroAchievements: () -> Unit,
     onRefreshGameMetadata: (String) -> Unit,
     onImportPhysicalAssetPack: (Uri) -> Unit,
+    onExportAppBackup: (Uri) -> Unit,
+    onImportAppBackup: (Uri) -> Unit,
     onSelectTheme: (String) -> Unit,
     onImportTheme: (Uri) -> Unit,
     onExportTheme: (Uri) -> Unit,
@@ -294,6 +296,8 @@ fun MainExperience(
                     onDisconnectRetroAchievements = onDisconnectRetroAchievements,
                     onRefreshRetroAchievements = onRefreshRetroAchievements,
                     onImportPhysicalAssetPack = onImportPhysicalAssetPack,
+                    onExportAppBackup = onExportAppBackup,
+                    onImportAppBackup = onImportAppBackup,
                     onSelectTheme = onSelectTheme,
                     onImportTheme = onImportTheme,
                     onExportTheme = onExportTheme,
@@ -892,6 +896,8 @@ private fun SettingsPage(
     onDisconnectRetroAchievements: () -> Unit,
     onRefreshRetroAchievements: () -> Unit,
     onImportPhysicalAssetPack: (Uri) -> Unit,
+    onExportAppBackup: (Uri) -> Unit,
+    onImportAppBackup: (Uri) -> Unit,
     onSelectTheme: (String) -> Unit,
     onImportTheme: (Uri) -> Unit,
     onExportTheme: (Uri) -> Unit,
@@ -915,6 +921,12 @@ private fun SettingsPage(
     val physicalPackImporter = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
     ) { uri -> if (uri != null) onImportPhysicalAssetPack(uri) }
+    val backupExporter = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri -> if (uri != null) onExportAppBackup(uri) }
+    val backupImporter = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri -> if (uri != null) onImportAppBackup(uri) }
 
     LazyColumn(
         modifier = Modifier.padding(top = 16.dp),
@@ -1021,6 +1033,50 @@ private fun SettingsPage(
                 0,
                 52,
             ) { onUpdate(settings.copy(abandonedCooldownCycles = it)) }
+        }
+        item {
+            Text(
+                "Copia de seguridad",
+                modifier = Modifier.padding(top = 20.dp, bottom = 4.dp),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                "Guarda reglas, biblioteca, alquileres, emuladores, temas y decisiones sobre " +
+                    "duplicados. No incluye ROMs ni credenciales de RetroAchievements.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        backupExporter.launch(
+                            "RetroRental-backup-" + System.currentTimeMillis() + ".json",
+                        )
+                    },
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text("Exportar")
+                }
+                OutlinedButton(
+                    onClick = {
+                        backupImporter.launch(arrayOf("application/json", "text/plain"))
+                    },
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text("Importar")
+                }
+            }
+            Text(
+                "En otro dispositivo Android puede pedirte volver a autorizar las carpetas.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.padding(top = 6.dp),
+            )
         }
         item {
             Text(
