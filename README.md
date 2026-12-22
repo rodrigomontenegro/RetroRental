@@ -26,7 +26,7 @@ The platform registry is designed to expand to every system supported by an exte
 
 The functional MVP now covers onboarding, multiple ROM folders, incremental import and duplicate review, the rotating rental loop, emulator discovery and launching, lazy metadata states, optional RetroAchievements, and importable themes.
 
-The remaining release gates are verified platform-accurate physical asset sources, broader device testing, and a permanent Android signing identity.
+The first permanently signed Android release is published. Remaining release gates are verified platform-accurate physical asset sources and broader device testing.
 
 See [docs/product-spec.md](docs/product-spec.md) once the initial project foundation is merged.
 
