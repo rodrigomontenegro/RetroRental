@@ -11,6 +11,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.rodrigomontenegro.retrorental.ui.main.MainExperience
@@ -21,6 +22,7 @@ import com.rodrigomontenegro.retrorental.ui.theme.RetroRentalTheme
 @Composable
 fun RetroRentalApp(viewModel: RetroRentalViewModel = viewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val launchContext = LocalContext.current
     val pages = OnboardingPage.entries
     val currentPage = state.onboardingPage.coerceIn(0, pages.lastIndex)
 
@@ -51,7 +53,7 @@ fun RetroRentalApp(viewModel: RetroRentalViewModel = viewModel()) {
                 selectedTheme = state.selectedTheme,
                 message = state.storeMessage,
                 onRent = viewModel::rentGame,
-                onPlay = viewModel::playGame,
+                onPlay = { gameId -> viewModel.playGame(gameId, launchContext) },
                 onReturn = viewModel::returnGame,
                 onSetReplayEnabled = viewModel::setReplayEnabled,
                 onRescan = viewModel::rescanLibrary,
@@ -62,7 +64,9 @@ fun RetroRentalApp(viewModel: RetroRentalViewModel = viewModel()) {
                 onFolderSelected = viewModel::addFolder,
                 onRemoveFolder = viewModel::removeFolder,
                 onSelectPlayer = viewModel::selectPlayer,
-                onTestPlayer = viewModel::testPlayer,
+                onTestPlayer = { platformId ->
+                    viewModel.testPlayer(platformId, launchContext)
+                },
                 onConnectRetroAchievements = viewModel::connectRetroAchievements,
                 onDisconnectRetroAchievements = viewModel::disconnectRetroAchievements,
                 onRefreshRetroAchievements = viewModel::refreshRetroAchievementsActivity,
@@ -112,7 +116,9 @@ fun RetroRentalApp(viewModel: RetroRentalViewModel = viewModel()) {
                     onRemoveFolder = viewModel::removeFolder,
                     onResolveConflict = viewModel::resolveConflict,
                     onSelectPlayer = viewModel::selectPlayer,
-                    onTestPlayer = viewModel::testPlayer,
+                    onTestPlayer = { platformId ->
+                        viewModel.testPlayer(platformId, launchContext)
+                    },
                     onRescan = viewModel::rescanLibrary,
                     onBack = { viewModel.setOnboardingPage(pageIndex - 1) },
                     onNext = { viewModel.setOnboardingPage(pageIndex + 1) },
