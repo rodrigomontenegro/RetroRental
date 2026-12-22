@@ -8,6 +8,11 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.rodrigomontenegro.retrorental.data.AppPreferences
 import com.rodrigomontenegro.retrorental.data.backup.AppBackupStore
+import com.rodrigomontenegro.retrorental.data.diagnostics.DeviceDiagnosticReport
+import com.rodrigomontenegro.retrorental.data.diagnostics.DiagnosticAssetPack
+import com.rodrigomontenegro.retrorental.data.diagnostics.DiagnosticEmulator
+import com.rodrigomontenegro.retrorental.data.diagnostics.DiagnosticPlatform
+import com.rodrigomontenegro.retrorental.data.diagnostics.DiagnosticReportInput
 import com.rodrigomontenegro.retrorental.data.assets.PhysicalAssetPack
 import com.rodrigomontenegro.retrorental.data.assets.PhysicalAssetPackStore
 import com.rodrigomontenegro.retrorental.data.achievements.RetroAchievementsClient
@@ -118,6 +123,7 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
     private val physicalAssetPackStore = PhysicalAssetPackStore(application)
     private val appBackupStore = AppBackupStore(application)
     private val appUpdateChecker = AppUpdateChecker()
+    private val deviceDiagnosticReport = DeviceDiagnosticReport(application)
 
     private val initialSelectedPlatforms = preferences.selectedPlatformIds()
     private val initialRentalSettings = rentalSettingsStore.load()
@@ -373,6 +379,58 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
                         ?: "No se pudo abrir la descarga",
                 )
             }
+        }
+    }
+
+    fun exportDeviceDiagnostic(uri: Uri) {
+        val current = _state.value
+        val romCounts = current.libraryGames.groupingBy { it.platformId }.eachCount()
+        val input = DiagnosticReportInput(
+            platforms = current.selectedPlatformIds.map { platformId ->
+                DiagnosticPlatform(
+                    platformId = platformId,
+                    romCount = romCounts[platformId] ?: 0,
+                    folderCount = current.folderUris[platformId].orEmpty().size,
+                    selectedPlayerId = current.selectedPlayerIds[platformId],
+                )
+            },
+            emulators = current.installedEmulators.map { emulator ->
+                DiagnosticEmulator(
+                    id = emulator.id,
+                    displayName = emulator.displayName,
+                    packageName = emulator.packageName,
+                )
+            },
+            pendingConflictCount = current.pendingConflicts.size,
+            metadataProviderConfigured = current.metadataProviderConfigured,
+            retroAchievementsEnabled = current.retroAchievements.configured,
+            assetPacks = current.physicalAssetPacks.map { pack ->
+                DiagnosticAssetPack(
+                    id = pack.id,
+                    platformId = pack.platformId,
+                    region = pack.region,
+                    status = pack.status,
+                )
+            },
+        )
+        viewModelScope.launch {
+            deviceDiagnosticReport.export(uri, input)
+                .onSuccess {
+                    _state.update {
+                        it.copy(
+                            storeMessage =
+                                "Informe creado sin rutas, ROMs ni credenciales",
+                        )
+                    }
+                }
+                .onFailure { error ->
+                    _state.update {
+                        it.copy(
+                            storeMessage = error.message
+                                ?: "No se pudo crear el informe",
+                        )
+                    }
+                }
         }
     }
 
