@@ -158,6 +158,9 @@ Every step autosaves. Users may defer accounts, conflicts, or emulator setup; in
 - [x] Lazy metadata pipeline, cache, status, provider attribution, and per-game retry.
 - [x] Optional RetroAchievements profile and recent-activity display.
 - [x] Declarative theme foundation with import, export, and editor.
+- [x] Versioned app-data backup and restore without ROMs or account credentials.
+- [x] In-app signed release checks and privacy-safe device diagnostics.
+- [x] Same-task emulator return flow where the external emulator permits it.
 - [ ] Accurate initial platform assets. The technical rules are defined in `physical-asset-packs.md`; bundling waits for a verified source and redistribution policy.
 - [x] Permanent Android signing identity and signed GitHub release APK.
 - [ ] Broader Android device and emulator compatibility matrix. A privacy-safe diagnostic report can now be exported from Settings to collect device results without ROM paths, filenames, hashes, or credentials.
