@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.rodrigomontenegro.retrorental.data.AppPreferences
+import com.rodrigomontenegro.retrorental.data.backup.AppBackupStore
 import com.rodrigomontenegro.retrorental.data.assets.PhysicalAssetPack
 import com.rodrigomontenegro.retrorental.data.assets.PhysicalAssetPackStore
 import com.rodrigomontenegro.retrorental.data.achievements.RetroAchievementsClient
@@ -111,6 +112,7 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
         RetroAchievementsCredentialsStore(application)
     private val themeStore = ThemeStore(application)
     private val physicalAssetPackStore = PhysicalAssetPackStore(application)
+    private val appBackupStore = AppBackupStore(application)
 
     private val initialSelectedPlatforms = preferences.selectedPlatformIds()
     private val initialRentalSettings = rentalSettingsStore.load()
@@ -317,6 +319,52 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
                         )
                     }
                 }
+        }
+    }
+
+    fun exportAppBackup(uri: Uri) {
+        viewModelScope.launch {
+            appBackupStore.export(uri)
+                .onSuccess { summary ->
+                    _state.update {
+                        it.copy(
+                            storeMessage = "Copia guardada: " + summary.preferenceCount +
+                                " ajustes y " + summary.fileCount + " archivos de datos",
+                        )
+                    }
+                }
+                .onFailure { error ->
+                    _state.update {
+                        it.copy(
+                            storeMessage = error.message ?: "No se pudo crear la copia",
+                        )
+                    }
+                }
+        }
+    }
+
+    fun importAppBackup(uri: Uri) {
+        viewModelScope.launch {
+            val result = appBackupStore.import(uri)
+            if (result.isFailure) {
+                val error = result.exceptionOrNull()
+                _state.update {
+                    it.copy(
+                        storeMessage = error?.message ?: "No se pudo restaurar la copia",
+                    )
+                }
+                return@launch
+            }
+
+            val summary = result.getOrThrow()
+            reloadAfterBackupImport()
+            _state.update {
+                it.copy(
+                    storeMessage = "Copia restaurada: " + summary.preferenceCount +
+                        " ajustes y " + summary.fileCount +
+                        " archivos. Si una carpeta no abre, volvé a autorizarla.",
+                )
+            }
         }
     }
 
@@ -986,6 +1034,34 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
             } else {
                 null
             }
+
+    private suspend fun reloadAfterBackupImport() {
+        val selectedPlatforms = preferences.selectedPlatformIds()
+        val restoredThemes = themeStore.themes()
+        _state.update {
+            it.copy(
+                onboardingPage = preferences.onboardingPage().coerceIn(0, 6),
+                onboardingComplete = preferences.onboardingComplete(),
+                selectedPlatformIds = selectedPlatforms,
+                folderUris = InitialPlatforms.all.associate { platform ->
+                    platform.id to preferences.folderUris(platform.id)
+                },
+                selectedPlayerIds = InitialPlatforms.all.mapNotNull { platform ->
+                    emulatorPreferences.selectedPlayerId(platform.id)
+                        ?.let { playerId -> platform.id to playerId }
+                }.toMap(),
+                rentalSettings = rentalSettingsStore.load(),
+                rentalState = rentalStateStore.load(),
+                metadataByGameId = metadataCacheStore.load(),
+                themes = restoredThemes,
+                selectedTheme = themeStore.selected(),
+            )
+        }
+        refreshEmulators()
+        if (_state.value.folderUris.values.any { it.isNotEmpty() }) {
+            rescanLibrary()
+        }
+    }
 
     private fun refreshFolders() {
         _state.update { current ->
