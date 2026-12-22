@@ -39,6 +39,8 @@ import com.rodrigomontenegro.retrorental.data.store.RentalStateStore
 import com.rodrigomontenegro.retrorental.data.theme.BuiltInThemes
 import com.rodrigomontenegro.retrorental.data.theme.ThemeDefinition
 import com.rodrigomontenegro.retrorental.data.theme.ThemeStore
+import com.rodrigomontenegro.retrorental.data.update.AppUpdateChecker
+import com.rodrigomontenegro.retrorental.data.update.AppUpdateInfo
 import com.rodrigomontenegro.retrorental.domain.CachedMetadataStatus
 import com.rodrigomontenegro.retrorental.domain.InitialPlatforms
 import com.rodrigomontenegro.retrorental.domain.MetadataRequestPlanner
@@ -84,6 +86,7 @@ data class RetroRentalUiState(
     val rentalsThisVisit: Int = 0,
     val retroAchievements: RetroAchievementsUiState = RetroAchievementsUiState(),
     val physicalAssetPacks: List<PhysicalAssetPack> = emptyList(),
+    val appUpdate: AppUpdateInfo = AppUpdateInfo(),
     val themes: List<ThemeDefinition> = emptyList(),
     val selectedTheme: ThemeDefinition = BuiltInThemes.videoStore,
 )
@@ -113,6 +116,7 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
     private val themeStore = ThemeStore(application)
     private val physicalAssetPackStore = PhysicalAssetPackStore(application)
     private val appBackupStore = AppBackupStore(application)
+    private val appUpdateChecker = AppUpdateChecker()
 
     private val initialSelectedPlatforms = preferences.selectedPlatformIds()
     private val initialRentalSettings = rentalSettingsStore.load()
@@ -319,6 +323,54 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
                         )
                     }
                 }
+        }
+    }
+
+    fun checkForUpdates() {
+        if (_state.value.appUpdate.isChecking) return
+        _state.update {
+            it.copy(
+                appUpdate = it.appUpdate.copy(
+                    isChecking = true,
+                    message = "Buscando actualizaciones…",
+                ),
+            )
+        }
+        viewModelScope.launch {
+            appUpdateChecker.check()
+                .onSuccess { update ->
+                    _state.update { it.copy(appUpdate = update) }
+                }
+                .onFailure { error ->
+                    _state.update {
+                        it.copy(
+                            appUpdate = it.appUpdate.copy(
+                                isChecking = false,
+                                message = error.message
+                                    ?: "No se pudo comprobar la versión",
+                            ),
+                        )
+                    }
+                }
+        }
+    }
+
+    fun openUpdateDownload() {
+        val url = _state.value.appUpdate.downloadUrl
+            ?: _state.value.appUpdate.releasePageUrl
+            ?: return
+        runCatching {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            getApplication<Application>().startActivity(intent)
+        }.onFailure { error ->
+            _state.update {
+                it.copy(
+                    storeMessage = error.message
+                        ?: "No se pudo abrir la descarga",
+                )
+            }
         }
     }
 
