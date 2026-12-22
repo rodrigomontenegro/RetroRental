@@ -25,7 +25,7 @@ An asset can be marked `verified` only when its manifest records:
 - Reviewer and review date.
 - Notes for intentional omissions, such as serial numbers or regulatory labels.
 
-Unverified community packs remain importable but must be labeled `community-unverified`. They never replace the built-in verified pack silently.
+Unverified community packs remain importable but must be labeled `community-unverified`. They never replace the built-in verified pack silently. ZIPs imported by users cannot claim `verified`; that status is reserved for project-reviewed assets bundled through the release process.
 
 ## Pack manifest
 

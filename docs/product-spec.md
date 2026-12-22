@@ -159,4 +159,5 @@ Every step autosaves. Users may defer accounts, conflicts, or emulator setup; in
 - [x] Optional RetroAchievements profile and recent-activity display.
 - [x] Declarative theme foundation with import, export, and editor.
 - [ ] Accurate initial platform assets. The technical rules are defined in `physical-asset-packs.md`; bundling waits for a verified source and redistribution policy.
-- [ ] Device matrix and signed release APK. Debug device testing is active; permanent signing identity and distribution channel remain to be chosen.
+- [x] Permanent Android signing identity and signed GitHub release APK.
+- [ ] Broader Android device and emulator compatibility matrix.

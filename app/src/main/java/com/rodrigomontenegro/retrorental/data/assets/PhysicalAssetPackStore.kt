@@ -15,6 +15,7 @@ data class PhysicalAssetPack(
     val name: String,
     val platformId: String,
     val region: String,
+    val status: String,
     val license: String,
     val attribution: String,
     val rootPath: String,
@@ -129,6 +130,13 @@ class PhysicalAssetPackStore(private val context: Context) {
             "Plataforma desconocida: " + platformId
         }
         val region = json.optString("region", "global").trim().ifBlank { "global" }
+        val declaredStatus = json.optString("status", "community-unverified").trim()
+        require(declaredStatus in ALLOWED_STATUSES) {
+            "Estado de verificación desconocido: " + declaredStatus
+        }
+        require(declaredStatus != "verified") {
+            "Los packs importados no pueden declararse verificados por el proyecto"
+        }
         val license = json.getString("license").trim()
         val attribution = json.getString("attribution").trim()
         require(license.isNotBlank()) { "El pack necesita declarar su licencia" }
@@ -154,6 +162,7 @@ class PhysicalAssetPackStore(private val context: Context) {
             name = name,
             platformId = platformId,
             region = region,
+            status = "community-unverified",
             license = license,
             attribution = attribution,
             rootPath = directory.absolutePath,
@@ -181,6 +190,7 @@ class PhysicalAssetPackStore(private val context: Context) {
         const val MAX_TOTAL_BYTES = 100L * 1024L * 1024L
         const val MAX_MANIFEST_BYTES = 128L * 1024L
         val ALLOWED_EXTENSIONS = setOf("png", "webp", "jpg", "jpeg")
+        val ALLOWED_STATUSES = setOf("community-unverified", "verified")
         val ASSET_KEYS = setOf(
             "console",
             "controller",
