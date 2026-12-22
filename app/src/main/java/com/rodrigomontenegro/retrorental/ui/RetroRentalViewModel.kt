@@ -1,6 +1,7 @@
 package com.rodrigomontenegro.retrorental.ui
 
 import android.app.Application
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
@@ -283,10 +284,11 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
-    fun testPlayer(platformId: String) {
+    fun testPlayer(platformId: String, launchContext: Context) {
         val message = launchWithConfiguredPlayer(
             platformId = platformId,
             romUri = _state.value.sampleRomUris[platformId],
+            launchContext = launchContext,
         )
         _state.update { it.copy(launchMessage = message) }
     }
@@ -640,13 +642,17 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
-    fun playGame(gameId: String) {
+    fun playGame(gameId: String, launchContext: Context) {
         val game = _state.value.libraryGames.firstOrNull { it.id == gameId }
         if (game == null) {
             _state.update { it.copy(storeMessage = "El archivo del juego ya no está disponible") }
             return
         }
-        val message = launchWithConfiguredPlayer(game.platformId, game.preferredRomUri)
+        val message = launchWithConfiguredPlayer(
+            game.platformId,
+            game.preferredRomUri,
+            launchContext,
+        )
         _state.update { it.copy(storeMessage = message) }
     }
 
@@ -926,12 +932,20 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
     private fun launchWithConfiguredPlayer(
         platformId: String,
         romUri: String?,
+        launchContext: Context,
     ): String {
         val playerId = _state.value.selectedPlayerIds[platformId]
         val emulator = playerId?.let(::resolvePlayer)
             ?: return "Elegí un emulador para esta consola"
 
-        return when (val result = emulatorLauncher.launch(emulator, platformId, romUri)) {
+        return when (
+            val result = emulatorLauncher.launch(
+                emulator,
+                platformId,
+                romUri,
+                launchContext,
+            )
+        ) {
             EmulatorLaunchResult.DirectLaunch ->
                 "Se envió el juego a " + emulator.displayName
             EmulatorLaunchResult.OpenedWithoutGame ->
