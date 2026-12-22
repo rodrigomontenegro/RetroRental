@@ -1,5 +1,6 @@
 package com.rodrigomontenegro.retrorental.data.player
 
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -17,31 +18,32 @@ class EmulatorLauncher(private val context: Context) {
         emulator: EmulatorDefinition,
         platformId: String,
         romUri: String?,
+        launchContext: Context = context,
     ): EmulatorLaunchResult {
         if (emulator.launchStrategy == LaunchStrategy.RetroArchIntent && romUri != null) {
-            return launchRetroArch(emulator, platformId, Uri.parse(romUri))
+            return launchRetroArch(emulator, platformId, Uri.parse(romUri), launchContext)
         }
 
         if (emulator.launchStrategy == LaunchStrategy.ViewContentUri && romUri != null) {
-            val direct = directIntent(emulator, Uri.parse(romUri))
-            if (runCatching { context.startActivity(direct) }.isSuccess) {
+            val direct = directIntent(emulator, Uri.parse(romUri), launchContext)
+            if (runCatching { launchContext.startActivity(direct) }.isSuccess) {
                 return EmulatorLaunchResult.DirectLaunch
             }
 
             val packageView = Intent(Intent.ACTION_VIEW, Uri.parse(romUri))
                 .setPackage(emulator.packageName)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            if (runCatching { context.startActivity(packageView) }.isSuccess) {
+                .forLaunchContext(launchContext)
+            if (runCatching { launchContext.startActivity(packageView) }.isSuccess) {
                 return EmulatorLaunchResult.DirectLaunch
             }
         }
 
         val fallback = context.packageManager.getLaunchIntentForPackage(emulator.packageName)
-            ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            ?.forLaunchContext(launchContext)
             ?: return EmulatorLaunchResult.Failure("La aplicación ya no está disponible")
 
-        return if (runCatching { context.startActivity(fallback) }.isSuccess) {
+        return if (runCatching { launchContext.startActivity(fallback) }.isSuccess) {
             EmulatorLaunchResult.OpenedWithoutGame
         } else {
             EmulatorLaunchResult.Failure("Android rechazó el lanzamiento")
@@ -52,6 +54,7 @@ class EmulatorLauncher(private val context: Context) {
         emulator: EmulatorDefinition,
         platformId: String,
         uri: Uri,
+        launchContext: Context,
     ): EmulatorLaunchResult {
         val activityName = emulator.activityName
             ?: return EmulatorLaunchResult.Failure("La plantilla de RetroArch no tiene actividad")
@@ -75,11 +78,11 @@ class EmulatorLauncher(private val context: Context) {
             .putExtra("DATADIR", "/data/user/0/" + emulator.packageName)
             .putExtra("SDCARD", Environment.getExternalStorageDirectory().absolutePath)
             .putExtra("EXTERNAL", externalFiles)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            .forLaunchContext(launchContext)
 
-        return if (runCatching { context.startActivity(intent) }.isSuccess) {
+        return if (runCatching { launchContext.startActivity(intent) }.isSuccess) {
             EmulatorLaunchResult.DirectLaunch
         } else {
             EmulatorLaunchResult.Failure(
@@ -111,6 +114,7 @@ class EmulatorLauncher(private val context: Context) {
     private fun directIntent(
         emulator: EmulatorDefinition,
         uri: Uri,
+        launchContext: Context,
     ): Intent {
         context.grantUriPermission(
             emulator.packageName,
@@ -123,7 +127,13 @@ class EmulatorLauncher(private val context: Context) {
                     setClassName(emulator.packageName, it)
                 } ?: setPackage(emulator.packageName)
             }
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            .forLaunchContext(launchContext)
+    }
+
+    private fun Intent.forLaunchContext(launchContext: Context): Intent = apply {
+        if (launchContext !is Activity) {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
     }
 }
