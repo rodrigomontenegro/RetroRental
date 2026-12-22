@@ -70,6 +70,7 @@ import com.rodrigomontenegro.retrorental.data.player.EmulatorDefinition
 import com.rodrigomontenegro.retrorental.data.player.InstalledAppInfo
 import com.rodrigomontenegro.retrorental.data.store.LibraryGame
 import com.rodrigomontenegro.retrorental.data.theme.ThemeDefinition
+import com.rodrigomontenegro.retrorental.data.update.AppUpdateInfo
 import com.rodrigomontenegro.retrorental.domain.InitialPlatforms
 import com.rodrigomontenegro.retrorental.domain.RentalSettings
 import com.rodrigomontenegro.retrorental.domain.RentalStoreState
@@ -100,6 +101,7 @@ fun MainExperience(
     launchMessage: String?,
     retroAchievements: RetroAchievementsUiState,
     physicalAssetPacks: List<PhysicalAssetPack>,
+    appUpdate: AppUpdateInfo,
     themes: List<ThemeDefinition>,
     selectedTheme: ThemeDefinition,
     message: String?,
@@ -121,6 +123,8 @@ fun MainExperience(
     onRefreshRetroAchievements: () -> Unit,
     onRefreshGameMetadata: (String) -> Unit,
     onImportPhysicalAssetPack: (Uri) -> Unit,
+    onCheckForUpdates: () -> Unit,
+    onOpenUpdateDownload: () -> Unit,
     onExportAppBackup: (Uri) -> Unit,
     onImportAppBackup: (Uri) -> Unit,
     onSelectTheme: (String) -> Unit,
@@ -297,6 +301,7 @@ fun MainExperience(
                     selectedPlatformIds = selectedPlatformIds,
                     retroAchievements = retroAchievements,
                     physicalAssetPacks = physicalAssetPacks,
+                    appUpdate = appUpdate,
                     themes = themes,
                     selectedTheme = selectedTheme,
                     onUpdate = onUpdateSettings,
@@ -304,6 +309,8 @@ fun MainExperience(
                     onDisconnectRetroAchievements = onDisconnectRetroAchievements,
                     onRefreshRetroAchievements = onRefreshRetroAchievements,
                     onImportPhysicalAssetPack = onImportPhysicalAssetPack,
+                    onCheckForUpdates = onCheckForUpdates,
+                    onOpenUpdateDownload = onOpenUpdateDownload,
                     onExportAppBackup = onExportAppBackup,
                     onImportAppBackup = onImportAppBackup,
                     onSelectTheme = onSelectTheme,
@@ -965,6 +972,7 @@ private fun SettingsPage(
     selectedPlatformIds: Set<String>,
     retroAchievements: RetroAchievementsUiState,
     physicalAssetPacks: List<PhysicalAssetPack>,
+    appUpdate: AppUpdateInfo,
     themes: List<ThemeDefinition>,
     selectedTheme: ThemeDefinition,
     onUpdate: (RentalSettings) -> Unit,
@@ -972,6 +980,8 @@ private fun SettingsPage(
     onDisconnectRetroAchievements: () -> Unit,
     onRefreshRetroAchievements: () -> Unit,
     onImportPhysicalAssetPack: (Uri) -> Unit,
+    onCheckForUpdates: () -> Unit,
+    onOpenUpdateDownload: () -> Unit,
     onExportAppBackup: (Uri) -> Unit,
     onImportAppBackup: (Uri) -> Unit,
     onSelectTheme: (String) -> Unit,
@@ -1008,6 +1018,52 @@ private fun SettingsPage(
         modifier = Modifier.padding(top = 16.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
+        item {
+            Text(
+                "Actualizaciones",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                "Versión instalada: " + appUpdate.currentVersion +
+                    (appUpdate.latestVersion?.let { " · Última: " + it } ?: ""),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(top = 3.dp, bottom = 8.dp),
+            )
+            appUpdate.message?.let { status ->
+                Text(
+                    status,
+                    color = if (appUpdate.downloadUrl != null) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedButton(
+                    onClick = onCheckForUpdates,
+                    enabled = !appUpdate.isChecking,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(if (appUpdate.isChecking) "Buscando…" else "Buscar versión")
+                }
+                if (appUpdate.downloadUrl != null) {
+                    Button(
+                        onClick = onOpenUpdateDownload,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text("Descargar " + appUpdate.latestVersion.orEmpty())
+                    }
+                }
+            }
+        }
         item {
             Text(
                 "Los cambios regeneran el mostrador actual.",
