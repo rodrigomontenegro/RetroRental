@@ -92,7 +92,8 @@ class AppBackupStore(private val context: Context) {
                 require(value.toByteArray().size <= MAX_FILE_BYTES) {
                     "Un archivo de la copia excede el límite permitido"
                 }
-                require(JSONTokener(value).nextValue() is org.json.JSON) {
+                val parsed = JSONTokener(value).nextValue()
+                require(parsed is JSONObject || parsed is JSONArray) {
                     "Un archivo de datos de la copia no es JSON válido"
                 }
                 decodedFiles[name] = value
