@@ -148,6 +148,12 @@ fun MainExperience(
     }
     var returningGame by remember { mutableStateOf<LibraryGame?>(null) }
     val gamesById = remember(games) { games.associateBy { it.id } }
+    val physicalPacksByPlatform = remember(physicalAssetPacks) {
+        physicalAssetPacks.groupBy { it.platformId }.mapValues { (_, packs) ->
+            packs.firstOrNull { it.region.equals("global", ignoreCase = true) }
+                ?: packs.first()
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -249,6 +255,7 @@ fun MainExperience(
                     metadataByGameId = metadataByGameId,
                     metadataStates = metadataStates,
                     metadataProviderConfigured = metadataProviderConfigured,
+                    physicalPacksByPlatform = physicalPacksByPlatform,
                     onRefreshGameMetadata = onRefreshGameMetadata,
                     onPlay = onPlay,
                     onReturn = { id -> returningGame = gamesById[id] },
@@ -261,6 +268,7 @@ fun MainExperience(
                     metadataByGameId = metadataByGameId,
                     metadataStates = metadataStates,
                     metadataProviderConfigured = metadataProviderConfigured,
+                    physicalPacksByPlatform = physicalPacksByPlatform,
                     onRefreshGameMetadata = onRefreshGameMetadata,
                     maxActiveRentals = rentalSettings.maxActiveRentals,
                     rentalsRemainingThisVisit =
@@ -335,6 +343,7 @@ private fun RentalsPage(
     metadataByGameId: Map<String, GameMetadata>,
     metadataStates: Map<String, MetadataLoadState>,
     metadataProviderConfigured: Boolean,
+    physicalPacksByPlatform: Map<String, PhysicalAssetPack>,
     onPlay: (String) -> Unit,
     onReturn: (String) -> Unit,
     onSetReplayEnabled: (String, Boolean) -> Unit,
@@ -379,6 +388,7 @@ private fun RentalsPage(
                     metadata = metadataByGameId[game.id],
                     metadataState = metadataStates[game.id],
                     metadataProviderConfigured = metadataProviderConfigured,
+                    physicalAssetPack = physicalPacksByPlatform[game.platformId],
                     onRefreshMetadata = { onRefreshGameMetadata(game.id) },
                 ) {
                     Button(onClick = { onPlay(game.id) }) { Text("Jugar") }
@@ -403,6 +413,7 @@ private fun RentalsPage(
                     metadata = metadataByGameId[game.id],
                     metadataState = metadataStates[game.id],
                     metadataProviderConfigured = metadataProviderConfigured,
+                    physicalAssetPack = physicalPacksByPlatform[game.platformId],
                     onRefreshMetadata = { onRefreshGameMetadata(game.id) },
                 ) {
                     Text(
@@ -446,6 +457,7 @@ private fun StorePage(
     metadataByGameId: Map<String, GameMetadata>,
     metadataStates: Map<String, MetadataLoadState>,
     metadataProviderConfigured: Boolean,
+    physicalPacksByPlatform: Map<String, PhysicalAssetPack>,
     maxActiveRentals: Int,
     rentalsRemainingThisVisit: Int,
     onRent: (String) -> Unit,
@@ -501,6 +513,7 @@ private fun StorePage(
                 metadata = metadataByGameId[game.id],
                 metadataState = metadataStates[game.id],
                 metadataProviderConfigured = metadataProviderConfigured,
+                physicalAssetPack = physicalPacksByPlatform[game.platformId],
                 onRefreshMetadata = { onRefreshGameMetadata(game.id) },
             ) {
                 Button(
@@ -522,6 +535,7 @@ private fun GameCard(
     metadata: GameMetadata?,
     metadataState: MetadataLoadState?,
     metadataProviderConfigured: Boolean,
+    physicalAssetPack: PhysicalAssetPack?,
     onRefreshMetadata: () -> Unit,
     actions: @Composable () -> Unit,
 ) {
@@ -590,6 +604,7 @@ private fun GameCard(
             metadata = metadata,
             metadataState = metadataState,
             metadataProviderConfigured = metadataProviderConfigured,
+            physicalAssetPack = physicalAssetPack,
             onRefreshMetadata = onRefreshMetadata,
             onDismiss = { showDetails = false },
         )
@@ -603,6 +618,7 @@ private fun GameDetailsDialog(
     metadata: GameMetadata?,
     metadataState: MetadataLoadState?,
     metadataProviderConfigured: Boolean,
+    physicalAssetPack: PhysicalAssetPack?,
     onRefreshMetadata: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -660,6 +676,9 @@ private fun GameDetailsDialog(
                         }
                     }
                 }
+                physicalAssetPack?.let { pack ->
+                    PhysicalAssetGallery(pack)
+                }
                 Text(
                     metadata?.description
                         ?.takeIf { it.isNotBlank() }
@@ -707,6 +726,63 @@ private fun GameDetailsDialog(
             }
         },
     )
+}
+
+@Composable
+private fun PhysicalAssetGallery(pack: PhysicalAssetPack) {
+    val visibleAssets = listOf(
+        "caseClosed" to "Caja",
+        "mediumFront" to "Cartucho o disco",
+        "console" to "Consola",
+        "controller" to "Control",
+    ).mapNotNull { (key, label) ->
+        pack.assetUrl(key)?.let { url -> Triple(key, label, url) }
+    }.take(2)
+
+    if (visibleAssets.isEmpty()) return
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            "OBJETOS FÍSICOS · " + pack.name,
+            color = MaterialTheme.colorScheme.primary,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            visibleAssets.forEach { (_, label, url) ->
+                Surface(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(140.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    shape = MaterialTheme.shapes.small,
+                    border = BorderStroke(
+                        1.dp,
+                        MaterialTheme.colorScheme.outlineVariant,
+                    ),
+                ) {
+                    SubcomposeAsyncImage(
+                        model = url,
+                        contentDescription = label + " de " + pack.name,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(8.dp),
+                        contentScale = ContentScale.Fit,
+                        loading = { CoverPlaceholder() },
+                        error = { CoverPlaceholder() },
+                    )
+                }
+            }
+        }
+        Text(
+            "Pack comunitario sin verificar · " + pack.attribution + " · " + pack.license,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.labelSmall,
+        )
+    }
 }
 
 @Composable
@@ -1331,7 +1407,7 @@ private fun SettingsPage(
                     ) {
                         Text(pack.name, fontWeight = FontWeight.Bold)
                         Text(
-                            platformName + " · " + pack.region,
+                            platformName + " · " + pack.region + " · comunitario sin verificar",
                             color = MaterialTheme.colorScheme.primary,
                             style = MaterialTheme.typography.labelMedium,
                         )
