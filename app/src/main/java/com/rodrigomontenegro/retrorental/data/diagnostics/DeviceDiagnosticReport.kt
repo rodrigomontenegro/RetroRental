@@ -1,6 +1,8 @@
 package com.rodrigomontenegro.retrorental.data.diagnostics
 
 import android.content.Context
+import com.rodrigomontenegro.retrorental.data.player.LaunchStatus
+import com.rodrigomontenegro.retrorental.data.player.Route
 import android.net.Uri
 import android.os.Build
 import com.rodrigomontenegro.retrorental.BuildConfig
@@ -30,6 +32,9 @@ data class DiagnosticAssetPack(
 )
 
 data class DiagnosticReportInput(
+    val launchStatus: LaunchStatus?,
+    val launchRoute: Route?,
+    val lastPlayer: String?,
     val platforms: List<DiagnosticPlatform>,
     val emulators: List<DiagnosticEmulator>,
     val pendingConflictCount: Int,
@@ -44,7 +49,12 @@ class DeviceDiagnosticReport(private val context: Context) {
             runCatching {
                 val report = JSONObject()
                     .put("format", "retro-rental-device-report")
-                    .put("formatVersion", 1)
+                    .put("formatVersion", 2)
+                    .put("lastLaunch", JSONObject()
+                        .put("player", input.lastPlayer ?: JSONObject.NULL)
+                        .put("status", input.launchStatus?.name ?: JSONObject.NULL)
+                        .put("route", input.launchRoute?.name ?: JSONObject.NULL),
+                    )
                     .put("createdAtMillis", System.currentTimeMillis())
                     .put(
                         "app",

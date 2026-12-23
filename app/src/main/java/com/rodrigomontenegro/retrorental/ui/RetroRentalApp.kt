@@ -8,6 +8,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -27,6 +30,19 @@ fun RetroRentalApp(viewModel: RetroRentalViewModel = viewModel()) {
     val currentPage = state.onboardingPage.coerceIn(0, pages.lastIndex)
 
     RetroRentalTheme(theme = state.selectedTheme) {
+        if (state.pendingTest) {
+            AlertDialog(
+                onDismissRequest = { viewModel.reportTest(null) },
+                title = { Text("¿Arrancó el juego?") },
+                text = { Text("Confirmá solo si viste el juego en ejecución. Abrir el menú del emulador no alcanza.") },
+                confirmButton = {
+                    TextButton(onClick = { viewModel.reportTest(true) }) { Text("Sí, arrancó") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { viewModel.reportTest(false) }) { Text("No arrancó") }
+                },
+            )
+        }
         Surface(modifier = Modifier.fillMaxSize()) {
         if (state.onboardingComplete) {
             MainExperience(

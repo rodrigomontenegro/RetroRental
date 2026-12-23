@@ -2,6 +2,7 @@ package com.rodrigomontenegro.retrorental.data.library
 
 import android.content.Context
 import android.net.Uri
+import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
 import com.rodrigomontenegro.retrorental.domain.PlatformDefinition
 import kotlinx.coroutines.Dispatchers
@@ -28,8 +29,14 @@ class RomFolderScanner(private val context: Context) {
             folderUris[platform.id].orEmpty().forEach { uriString ->
                 runCatching {
                     val uri = Uri.parse(uriString)
-                    val root = DocumentFile.fromTreeUri(context, uri)
-                        ?: error("No se pudo abrir la carpeta")
+                    val treeUri = DocumentsContract.buildTreeDocumentUri(
+                        requireNotNull(uri.authority), DocumentsContract.getTreeDocumentId(uri),
+                    )
+                    val tree = requireNotNull(DocumentFile.fromTreeUri(context, treeUri))
+                    val root = if (uri == treeUri || uri == tree.uri) tree else {
+                        tree.listFiles().firstOrNull { it.uri == uri && it.isDirectory }
+                    }
+                    check(root != null && root.canRead()) { "Volvé a vincular la carpeta" }
                     roots += FolderRoot(
                         platform = platform,
                         root = root,

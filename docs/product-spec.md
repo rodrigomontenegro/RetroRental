@@ -96,7 +96,7 @@ A player definition contains:
 
 Ship built-in templates, detect installed packages, allow per-platform and per-game overrides, provide a launch test, and allow safe import/export of community templates.
 
-Direct launching can only be guaranteed for emulators that expose an external activity, intent, URI, or documented integration. Other emulators may only be opened to their own UI.
+Android accepting an intent establishes dispatch only. A user can separately report whether a test reached gameplay. See the [compatibility matrix and device test plan](emulator-compatibility.md).
 
 Emulator intents are launched from the visible Android activity so compatible emulators remain in the same task and Back returns to RetroRental. Future launcher integration may add an optional Android Home mode and a lightweight return action for emulators that force a separate task; never force-close emulator processes or create duplicate tasks merely to simulate continuity.
 

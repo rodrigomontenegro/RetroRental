@@ -34,7 +34,10 @@ import com.rodrigomontenegro.retrorental.data.metadata.MetadataLoadStatus
 import com.rodrigomontenegro.retrorental.data.metadata.MetadataProxyClient
 import com.rodrigomontenegro.retrorental.data.player.EmulatorDefinition
 import com.rodrigomontenegro.retrorental.data.player.EmulatorDiscovery
-import com.rodrigomontenegro.retrorental.data.player.EmulatorLaunchResult
+import com.rodrigomontenegro.retrorental.data.player.LaunchResult
+import com.rodrigomontenegro.retrorental.data.player.LaunchStatus
+import com.rodrigomontenegro.retrorental.data.player.diagnosticPlayer
+import com.rodrigomontenegro.retrorental.data.player.reported
 import com.rodrigomontenegro.retrorental.data.player.EmulatorLauncher
 import com.rodrigomontenegro.retrorental.data.player.EmulatorPreferences
 import com.rodrigomontenegro.retrorental.data.player.InstalledAppInfo
@@ -65,6 +68,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import android.provider.DocumentsContract
 
 private const val RETRO_ACHIEVEMENTS_CACHE_MILLIS = 15 * 60 * 1_000L
 
@@ -80,6 +86,9 @@ data class RetroRentalUiState(
     val launchableApps: List<InstalledAppInfo> = emptyList(),
     val selectedPlayerIds: Map<String, String> = emptyMap(),
     val sampleRomUris: Map<String, String> = emptyMap(),
+    val pendingTest: Boolean = false,
+    val lastLaunch: LaunchResult? = null,
+    val lastPlayer: String? = null,
     val launchMessage: String? = null,
     val libraryGames: List<LibraryGame> = emptyList(),
     val rentalState: RentalStoreState = RentalStoreState(),
@@ -152,7 +161,6 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
     val state = _state.asStateFlow()
 
     init {
-        refreshEmulators()
         refreshRetroAchievements()
         if (_state.value.folderUris.values.any { it.isNotEmpty() }) {
             rescanLibrary()
@@ -201,19 +209,25 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
         if (_state.value.onboardingComplete) rescanLibrary()
     }
 
-    fun autoDetectRomFolders(rootUri: Uri) {
-        runCatching {
+    private fun persistFolder(uri: Uri): Boolean {
+        return runCatching {
             getApplication<Application>().contentResolver.takePersistableUriPermission(
-                rootUri,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                uri, Intent.FLAG_GRANT_READ_URI_PERMISSION,
             )
-        }
+        }.onFailure {
+            _state.update { it.copy(launchMessage = "Permiso denegado. Volvé a elegir la carpeta.") }
+        }.isSuccess
+    }
+
+    fun autoDetectRomFolders(rootUri: Uri) {
+        if (!persistFolder(rootUri)) return
         viewModelScope.launch {
             _state.update {
                 it.copy(launchMessage = "Revisando carpetas y extensiones…")
             }
             val result = folderAutoDetector.detect(rootUri)
             if (result.foldersByPlatformId.isEmpty()) {
+                releaseUnusedTree(rootUri)
                 _state.update {
                     it.copy(
                         launchMessage =
@@ -245,13 +259,7 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun addFolder(platformId: String, uri: Uri) {
-        runCatching {
-            getApplication<Application>().contentResolver.takePersistableUriPermission(
-                uri,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION,
-            )
-        }
-
+        if (!persistFolder(uri)) return
         preferences.addFolderUri(platformId, uri.toString())
         refreshFolders()
         rescanLibrary()
@@ -259,14 +267,25 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
 
     fun removeFolder(platformId: String, uri: String) {
         preferences.removeFolderUri(platformId, uri)
-        runCatching {
-            getApplication<Application>().contentResolver.releasePersistableUriPermission(
-                Uri.parse(uri),
-                Intent.FLAG_GRANT_READ_URI_PERMISSION,
-            )
-        }
         refreshFolders()
+        releaseUnusedTree(Uri.parse(uri))
         rescanLibrary()
+    }
+
+    private fun releaseUnusedTree(uri: Uri) {
+        fun tree(value: Uri) = DocumentsContract.buildTreeDocumentUri(
+            requireNotNull(value.authority), DocumentsContract.getTreeDocumentId(value),
+        )
+        runCatching {
+            val grant = tree(uri)
+            if (_state.value.folderUris.values.flatten().none { tree(Uri.parse(it)) == grant }) {
+                getApplication<Application>().contentResolver.releasePersistableUriPermission(
+                    grant, Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                )
+            }
+        }.onFailure {
+            _state.update { it.copy(launchMessage = "Revisá los permisos de carpeta en Android.") }
+        }
     }
 
     fun resolveConflict(conflictId: String, resolution: RomResolution) {
@@ -291,12 +310,9 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun testPlayer(platformId: String, launchContext: Context) {
-        val message = launchWithConfiguredPlayer(
-            platformId = platformId,
-            romUri = _state.value.sampleRomUris[platformId],
-            launchContext = launchContext,
+        launchWithConfiguredPlayer(
+            platformId, _state.value.sampleRomUris[platformId], launchContext, test = true,
         )
-        _state.update { it.copy(launchMessage = message) }
     }
 
     fun startStoreVisit() {
@@ -391,9 +407,12 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
                     platformId = platformId,
                     romCount = romCounts[platformId] ?: 0,
                     folderCount = current.folderUris[platformId].orEmpty().size,
-                    selectedPlayerId = current.selectedPlayerIds[platformId],
+                    selectedPlayerId = diagnosticPlayer(current.selectedPlayerIds[platformId]),
                 )
             },
+            lastPlayer = current.lastPlayer,
+            launchStatus = current.lastLaunch?.status,
+            launchRoute = current.lastLaunch?.route,
             emulators = current.installedEmulators.map { emulator ->
                 DiagnosticEmulator(
                     id = emulator.id,
@@ -706,12 +725,7 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
             _state.update { it.copy(storeMessage = "El archivo del juego ya no está disponible") }
             return
         }
-        val message = launchWithConfiguredPlayer(
-            game.platformId,
-            game.preferredRomUri,
-            launchContext,
-        )
-        _state.update { it.copy(storeMessage = message) }
+        launchWithConfiguredPlayer(game.platformId, game.preferredRomUri, launchContext, test = false)
     }
 
     fun clearStoreMessage() {
@@ -987,28 +1001,80 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
         return current
     }
 
+    private var launching = false
+
     private fun launchWithConfiguredPlayer(
         platformId: String,
         romUri: String?,
         launchContext: Context,
-    ): String {
-        val playerId = _state.value.selectedPlayerIds[platformId]
-        val emulator = playerId?.let(::resolvePlayer)
-            ?: return "Elegí un emulador para esta consola"
+        test: Boolean,
+    ) {
+        if (launching) return
+        launching = true
+        viewModelScope.launch {
+            try {
+                val playerId = _state.value.selectedPlayerIds[platformId]
+                val emulator = playerId?.let(::resolvePlayer)
+                val result = if (emulator == null) {
+                    LaunchResult(LaunchStatus.MissingPlayer)
+                } else {
+                    emulatorLauncher.launch(emulator, platformId, romUri, launchContext)
+                }
+                val message = when (result.status) {
+                    LaunchStatus.Requested -> "Solicitud enviada. Falta confirmar si el juego arrancó."
+                    LaunchStatus.AppOnly -> if (result.route == null) {
+                        "Solo se pidió abrir la aplicación. No se envió una ROM."
+                    } else {
+                        "Falló el envío de la ROM. Solo se pidió abrir la aplicación. Revisá la plantilla."
+                    }
+                    LaunchStatus.MissingPlayer -> "Elegí un emulador instalado en Biblioteca."
+                    LaunchStatus.AccessDenied -> "Revisá los permisos del emulador y volvé a vincular la carpeta."
+                    LaunchStatus.MissingCore -> "Indicá un core instalado en Opciones de lanzamiento."
+                    LaunchStatus.PathUnavailable -> "No hay ruta local segura. Desactivá el modo de ruta y probá con URI."
+                    LaunchStatus.InvalidSettings -> "Restablecé las opciones de lanzamiento."
+                    LaunchStatus.Rejected -> "Android rechazó la solicitud. Revisá la actividad o elegí otra aplicación."
+                    else -> return@launch
+                }
+                _state.update {
+                    it.copy(
+                        lastLaunch = result,
+                        lastPlayer = diagnosticPlayer(playerId),
+                        pendingTest = test && result.status == LaunchStatus.Requested,
+                        launchMessage = if (test) message else it.launchMessage,
+                        storeMessage = if (test) it.storeMessage else message,
+                    )
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: RuntimeException) {
+                val message = "No se pudo iniciar el emulador. Revisá las opciones de lanzamiento."
+                _state.update {
+                    it.copy(
+                        lastLaunch = LaunchResult(LaunchStatus.Rejected),
+                        lastPlayer = null,
+                        launchMessage = message,
+                        storeMessage = message,
+                    )
+                }
+            } finally {
+                launching = false
+            }
+        }
+    }
 
-        return when (
-            val result = emulatorLauncher.launch(
-                emulator,
-                platformId,
-                romUri,
-                launchContext,
+    fun reportTest(played: Boolean?) {
+        _state.update {
+            if (!it.pendingTest) return@update it
+            val status = it.lastLaunch?.status?.reported(played) ?: return@update it
+            it.copy(
+                pendingTest = false,
+                lastLaunch = it.lastLaunch?.copy(status = status),
+                launchMessage = when (played) {
+                    true -> "Confirmaste que el juego arrancó en esta prueba."
+                    false -> "El juego no arrancó. Revisá la plantilla, el core y los permisos."
+                    null -> "Solicitud enviada sin confirmación."
+                },
             )
-        ) {
-            EmulatorLaunchResult.DirectLaunch ->
-                "Se envió el juego a " + emulator.displayName
-            EmulatorLaunchResult.OpenedWithoutGame ->
-                emulator.displayName + " se abrió, pero no aceptó el lanzamiento directo"
-            is EmulatorLaunchResult.Failure -> result.reason
         }
     }
 
@@ -1115,14 +1181,17 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
     private fun RetroAchievementsDashboard.isFresh(): Boolean =
         System.currentTimeMillis() - fetchedAtMillis < RETRO_ACHIEVEMENTS_CACHE_MILLIS
 
-    private fun refreshEmulators() {
-        _state.update {
-            it.copy(
-                installedEmulators = emulatorDiscovery.installedKnownEmulators(),
-                launchableApps = emulatorDiscovery.launchableApplications(),
-            )
+    private var discoveryJob: kotlinx.coroutines.Job? = null
+
+    fun refreshEmulators() {
+        discoveryJob?.cancel()
+        discoveryJob = viewModelScope.launch {
+            val (known, apps) = withContext(Dispatchers.IO) {
+                emulatorDiscovery.installedKnownEmulators() to emulatorDiscovery.launchableApplications()
+            }
+            _state.update { it.copy(installedEmulators = known, launchableApps = apps) }
+            autoSelectSinglePlayers()
         }
-        autoSelectSinglePlayers()
     }
 
     private fun autoSelectSinglePlayers() {

@@ -47,6 +47,13 @@ object KnownEmulators {
         )
 
     val all = listOf(
+        known("dolphin-handheld", "Dolphin Handheld", "org.dolphinemu.handheld", setOf("gamecube", "wii")),
+        known("dolphin-mmjr2", "Dolphin MMJR variant", "org.dolphinemu.mmjr", setOf("gamecube", "wii")),
+        EmulatorDefinition(
+            "retroarch-ra32", "RetroArch 32-bit", "com.retroarch.ra32",
+            "com.retroarch.browser.retroactivity.RetroActivityFuture",
+            retroArchPlatforms, LaunchStrategy.RetroArchIntent,
+        ),
         EmulatorDefinition(
             id = "duckstation",
             displayName = "DuckStation",
