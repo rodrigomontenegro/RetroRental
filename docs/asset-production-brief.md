@@ -58,3 +58,13 @@ Imported packs remain labeled as imported. Only assets reviewed and bundled by t
 ## Recommended production sequence
 
 Start with Game Boy Advance as the reference pack because it combines a handheld shell, controls, cartridge, and cardboard packaging without a separate controller. Use it to lock scale, lighting, line weight, filenames, manifest conventions, and review workflow before producing the other eight systems.
+
+
+## Starter template kit
+
+Use the editable [physical asset template kit](../assets/physical-templates/v1/README.md)
+for the first production wave. It contains native-size SVG canvases for hardware,
+controllers, cartridges, optical discs, UMDs, plastic cases, cardboard boxes, and
+measurement/reference sheets, plus per-platform manifests and evidence checklists.
+The templates standardize production geometry only; dashed placeholders must be replaced
+using verified references for the exact model, region, and revision.

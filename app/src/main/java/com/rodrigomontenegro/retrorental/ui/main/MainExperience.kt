@@ -739,14 +739,21 @@ private fun GameDetailsDialog(
 
 @Composable
 private fun PhysicalAssetGallery(pack: PhysicalAssetPack) {
-    val visibleAssets = listOf(
-        "caseClosed" to "Caja",
-        "mediumFront" to "Cartucho o disco",
-        "console" to "Consola",
-        "controller" to "Control",
-    ).mapNotNull { (key, label) ->
-        pack.assetUrl(key)?.let { url -> Triple(key, label, url) }
-    }.take(2)
+    val visibleAssets = listOfNotNull(
+        pack.assetUrl("caseClosed")?.let { Triple("caseClosed", "Caja", it) },
+        pack.assetUrl("mediumFront")?.let {
+            Triple("mediumFront", "Cartucho o disco", it)
+        },
+        (
+            pack.assetUrl("consoleThreeQuarter")
+                ?: pack.assetUrl("consoleFront")
+                ?: pack.assetUrl("console")
+        )?.let { Triple("console", "Consola", it) },
+        (
+            pack.assetUrl("controllerFront")
+                ?: pack.assetUrl("controller")
+        )?.let { Triple("controller", "Control", it) },
+    ).distinctBy { it.third }.take(2)
 
     if (visibleAssets.isEmpty()) return
 

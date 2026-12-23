@@ -1,0 +1,24 @@
+{
+  "formatVersion": 1,
+  "id": "replace-me-psx-region-revision-v1",
+  "name": "PlayStation \u2014 REPLACE REGION/REVISION",
+  "platformId": "psx",
+  "region": "REPLACE",
+  "status": "community-unverified",
+  "model": "REPLACE EXACT MODEL",
+  "revision": "REPLACE EXACT REVISION",
+  "license": "REPLACE SPDX OR PLAIN LICENSE",
+  "attribution": "REPLACE AUTHOR AND SOURCE",
+  "referenceSource": "See references.json",
+  "assets": {
+    "console": "exports/console-three-quarter.webp",
+    "consoleFront": "exports/console-front.webp",
+    "consoleThreeQuarter": "exports/console-three-quarter.webp",
+    "controller": "exports/controller-front.webp",
+    "controllerFront": "exports/controller-front.webp",
+    "mediumFront": "exports/medium-front.webp",
+    "mediumBack": "exports/medium-back.webp",
+    "caseClosed": "exports/case-closed.webp",
+    "caseOpen": "exports/case-open.webp"
+  }
+}

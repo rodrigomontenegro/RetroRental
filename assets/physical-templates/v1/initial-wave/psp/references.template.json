@@ -1,0 +1,48 @@
+{
+  "platformId": "psp",
+  "region": "REPLACE",
+  "model": "REPLACE EXACT MODEL",
+  "revision": "REPLACE",
+  "realMeasurementsMillimetres": {
+    "hardware": {
+      "width": null,
+      "height": null,
+      "depth": null
+    },
+    "controller": {
+      "width": null,
+      "height": null,
+      "depth": null
+    },
+    "medium": {
+      "width": null,
+      "height": null,
+      "depth": null
+    },
+    "packaging": {
+      "width": null,
+      "height": null,
+      "depth": null
+    }
+  },
+  "references": [
+    {
+      "title": "REPLACE",
+      "urlOrCitation": "REPLACE",
+      "authorOrOwner": "REPLACE",
+      "accessedDate": "YYYY-MM-DD",
+      "usedFor": [
+        "measurements",
+        "silhouette",
+        "details",
+        "color"
+      ],
+      "redistributed": false,
+      "notes": "Reference only; no third-party image included in the pack."
+    }
+  ],
+  "artist": "REPLACE",
+  "reviewer": "REPLACE",
+  "reviewDate": "YYYY-MM-DD",
+  "licenseGrantLocation": "REPLACE"
+}

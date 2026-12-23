@@ -1,0 +1,390 @@
+{
+  "templateVersion": 1,
+  "platforms": {
+    "nes": {
+      "name": "Nintendo Entertainment System",
+      "deliverables": [
+        {
+          "assetKey": "consoleFront",
+          "template": "console-front.svg",
+          "export": "exports/console-front.webp"
+        },
+        {
+          "assetKey": "consoleThreeQuarter",
+          "template": "console-three-quarter.svg",
+          "export": "exports/console-three-quarter.webp"
+        },
+        {
+          "assetKey": "controllerFront",
+          "template": "controller-front.svg",
+          "export": "exports/controller-front.webp"
+        },
+        {
+          "assetKey": "mediumFront",
+          "template": "cartridge-front.svg",
+          "export": "exports/medium-front.webp"
+        },
+        {
+          "assetKey": "mediumBack",
+          "template": "cartridge-back.svg",
+          "export": "exports/medium-back.webp"
+        },
+        {
+          "assetKey": "caseClosed",
+          "template": "cardboard-box-closed.svg",
+          "export": "exports/case-closed.webp"
+        },
+        {
+          "assetKey": "caseOpen",
+          "template": "cardboard-box-open.svg",
+          "export": "exports/case-open.webp"
+        },
+        {
+          "assetKey": null,
+          "template": "reference-sheet.svg",
+          "export": "sources/reference-sheet.svg"
+        }
+      ]
+    },
+    "snes": {
+      "name": "Super Nintendo / Super Famicom",
+      "deliverables": [
+        {
+          "assetKey": "consoleFront",
+          "template": "console-front.svg",
+          "export": "exports/console-front.webp"
+        },
+        {
+          "assetKey": "consoleThreeQuarter",
+          "template": "console-three-quarter.svg",
+          "export": "exports/console-three-quarter.webp"
+        },
+        {
+          "assetKey": "controllerFront",
+          "template": "controller-front.svg",
+          "export": "exports/controller-front.webp"
+        },
+        {
+          "assetKey": "mediumFront",
+          "template": "cartridge-front.svg",
+          "export": "exports/medium-front.webp"
+        },
+        {
+          "assetKey": "mediumBack",
+          "template": "cartridge-back.svg",
+          "export": "exports/medium-back.webp"
+        },
+        {
+          "assetKey": "caseClosed",
+          "template": "cardboard-box-closed.svg",
+          "export": "exports/case-closed.webp"
+        },
+        {
+          "assetKey": "caseOpen",
+          "template": "cardboard-box-open.svg",
+          "export": "exports/case-open.webp"
+        },
+        {
+          "assetKey": null,
+          "template": "reference-sheet.svg",
+          "export": "sources/reference-sheet.svg"
+        }
+      ]
+    },
+    "megadrive": {
+      "name": "Mega Drive / Genesis",
+      "deliverables": [
+        {
+          "assetKey": "consoleFront",
+          "template": "console-front.svg",
+          "export": "exports/console-front.webp"
+        },
+        {
+          "assetKey": "consoleThreeQuarter",
+          "template": "console-three-quarter.svg",
+          "export": "exports/console-three-quarter.webp"
+        },
+        {
+          "assetKey": "controllerFront",
+          "template": "controller-front.svg",
+          "export": "exports/controller-front.webp"
+        },
+        {
+          "assetKey": "mediumFront",
+          "template": "cartridge-front.svg",
+          "export": "exports/medium-front.webp"
+        },
+        {
+          "assetKey": "mediumBack",
+          "template": "cartridge-back.svg",
+          "export": "exports/medium-back.webp"
+        },
+        {
+          "assetKey": "caseClosed",
+          "template": "case-closed.svg",
+          "export": "exports/case-closed.webp"
+        },
+        {
+          "assetKey": "caseOpen",
+          "template": "case-open.svg",
+          "export": "exports/case-open.webp"
+        },
+        {
+          "assetKey": null,
+          "template": "reference-sheet.svg",
+          "export": "sources/reference-sheet.svg"
+        }
+      ]
+    },
+    "gb": {
+      "name": "Game Boy",
+      "deliverables": [
+        {
+          "assetKey": "consoleFront",
+          "template": "handheld-front.svg",
+          "export": "exports/console-front.webp"
+        },
+        {
+          "assetKey": "consoleThreeQuarter",
+          "template": "handheld-three-quarter.svg",
+          "export": "exports/console-three-quarter.webp"
+        },
+        {
+          "assetKey": "mediumFront",
+          "template": "cartridge-front.svg",
+          "export": "exports/medium-front.webp"
+        },
+        {
+          "assetKey": "mediumBack",
+          "template": "cartridge-back.svg",
+          "export": "exports/medium-back.webp"
+        },
+        {
+          "assetKey": "caseClosed",
+          "template": "cardboard-box-closed.svg",
+          "export": "exports/case-closed.webp"
+        },
+        {
+          "assetKey": "caseOpen",
+          "template": "cardboard-box-open.svg",
+          "export": "exports/case-open.webp"
+        },
+        {
+          "assetKey": null,
+          "template": "reference-sheet.svg",
+          "export": "sources/reference-sheet.svg"
+        }
+      ]
+    },
+    "gbc": {
+      "name": "Game Boy Color",
+      "deliverables": [
+        {
+          "assetKey": "consoleFront",
+          "template": "handheld-front.svg",
+          "export": "exports/console-front.webp"
+        },
+        {
+          "assetKey": "consoleThreeQuarter",
+          "template": "handheld-three-quarter.svg",
+          "export": "exports/console-three-quarter.webp"
+        },
+        {
+          "assetKey": "mediumFront",
+          "template": "cartridge-front.svg",
+          "export": "exports/medium-front.webp"
+        },
+        {
+          "assetKey": "mediumBack",
+          "template": "cartridge-back.svg",
+          "export": "exports/medium-back.webp"
+        },
+        {
+          "assetKey": "caseClosed",
+          "template": "cardboard-box-closed.svg",
+          "export": "exports/case-closed.webp"
+        },
+        {
+          "assetKey": "caseOpen",
+          "template": "cardboard-box-open.svg",
+          "export": "exports/case-open.webp"
+        },
+        {
+          "assetKey": null,
+          "template": "reference-sheet.svg",
+          "export": "sources/reference-sheet.svg"
+        }
+      ]
+    },
+    "gba": {
+      "name": "Game Boy Advance",
+      "deliverables": [
+        {
+          "assetKey": "consoleFront",
+          "template": "handheld-front.svg",
+          "export": "exports/console-front.webp"
+        },
+        {
+          "assetKey": "consoleThreeQuarter",
+          "template": "handheld-three-quarter.svg",
+          "export": "exports/console-three-quarter.webp"
+        },
+        {
+          "assetKey": "mediumFront",
+          "template": "cartridge-front.svg",
+          "export": "exports/medium-front.webp"
+        },
+        {
+          "assetKey": "mediumBack",
+          "template": "cartridge-back.svg",
+          "export": "exports/medium-back.webp"
+        },
+        {
+          "assetKey": "caseClosed",
+          "template": "cardboard-box-closed.svg",
+          "export": "exports/case-closed.webp"
+        },
+        {
+          "assetKey": "caseOpen",
+          "template": "cardboard-box-open.svg",
+          "export": "exports/case-open.webp"
+        },
+        {
+          "assetKey": null,
+          "template": "reference-sheet.svg",
+          "export": "sources/reference-sheet.svg"
+        }
+      ]
+    },
+    "n64": {
+      "name": "Nintendo 64",
+      "deliverables": [
+        {
+          "assetKey": "consoleFront",
+          "template": "console-front.svg",
+          "export": "exports/console-front.webp"
+        },
+        {
+          "assetKey": "consoleThreeQuarter",
+          "template": "console-three-quarter.svg",
+          "export": "exports/console-three-quarter.webp"
+        },
+        {
+          "assetKey": "controllerFront",
+          "template": "controller-front.svg",
+          "export": "exports/controller-front.webp"
+        },
+        {
+          "assetKey": "mediumFront",
+          "template": "cartridge-front.svg",
+          "export": "exports/medium-front.webp"
+        },
+        {
+          "assetKey": "mediumBack",
+          "template": "cartridge-back.svg",
+          "export": "exports/medium-back.webp"
+        },
+        {
+          "assetKey": "caseClosed",
+          "template": "cardboard-box-closed.svg",
+          "export": "exports/case-closed.webp"
+        },
+        {
+          "assetKey": "caseOpen",
+          "template": "cardboard-box-open.svg",
+          "export": "exports/case-open.webp"
+        },
+        {
+          "assetKey": null,
+          "template": "reference-sheet.svg",
+          "export": "sources/reference-sheet.svg"
+        }
+      ]
+    },
+    "psx": {
+      "name": "PlayStation",
+      "deliverables": [
+        {
+          "assetKey": "consoleFront",
+          "template": "console-front.svg",
+          "export": "exports/console-front.webp"
+        },
+        {
+          "assetKey": "consoleThreeQuarter",
+          "template": "console-three-quarter.svg",
+          "export": "exports/console-three-quarter.webp"
+        },
+        {
+          "assetKey": "controllerFront",
+          "template": "controller-front.svg",
+          "export": "exports/controller-front.webp"
+        },
+        {
+          "assetKey": "mediumFront",
+          "template": "optical-disc-front.svg",
+          "export": "exports/medium-front.webp"
+        },
+        {
+          "assetKey": "mediumBack",
+          "template": "optical-disc-back.svg",
+          "export": "exports/medium-back.webp"
+        },
+        {
+          "assetKey": "caseClosed",
+          "template": "case-closed.svg",
+          "export": "exports/case-closed.webp"
+        },
+        {
+          "assetKey": "caseOpen",
+          "template": "case-open.svg",
+          "export": "exports/case-open.webp"
+        },
+        {
+          "assetKey": null,
+          "template": "reference-sheet.svg",
+          "export": "sources/reference-sheet.svg"
+        }
+      ]
+    },
+    "psp": {
+      "name": "PlayStation Portable",
+      "deliverables": [
+        {
+          "assetKey": "consoleFront",
+          "template": "handheld-front.svg",
+          "export": "exports/console-front.webp"
+        },
+        {
+          "assetKey": "consoleThreeQuarter",
+          "template": "handheld-three-quarter.svg",
+          "export": "exports/console-three-quarter.webp"
+        },
+        {
+          "assetKey": "mediumFront",
+          "template": "umd-front.svg",
+          "export": "exports/medium-front.webp"
+        },
+        {
+          "assetKey": "mediumBack",
+          "template": "umd-back.svg",
+          "export": "exports/medium-back.webp"
+        },
+        {
+          "assetKey": "caseClosed",
+          "template": "case-closed.svg",
+          "export": "exports/case-closed.webp"
+        },
+        {
+          "assetKey": "caseOpen",
+          "template": "case-open.svg",
+          "export": "exports/case-open.webp"
+        },
+        {
+          "assetKey": null,
+          "template": "reference-sheet.svg",
+          "export": "sources/reference-sheet.svg"
+        }
+      ]
+    }
+  }
+}
