@@ -22,7 +22,7 @@ Request example:
 }
 ```
 
-The endpoint requires `Authorization: Bearer <APP_TOKEN>`.
+The endpoint requires a signed installation request. See enrollment below.
 
 ## Local setup — only when ScreenScraper access is available
 
@@ -33,7 +33,7 @@ The endpoint requires `Authorization: Bearer <APP_TOKEN>`.
 5. Run `npm run check`.
 6. Run `npm run dev`.
 
-## Production deployment — later
+## Production deployment
 
 1. Create a Cloudflare account and authenticate Wrangler with `npx wrangler login`.
 2. Ask ScreenScraper for developer access for RetroRental.
@@ -47,21 +47,28 @@ npx wrangler secret put APP_TOKEN
 
 Optional member credentials can be added as `SCREENSCRAPER_USER` and `SCREENSCRAPER_USER_PASSWORD`.
 
-4. Fill `SCREEN_SCRAPER_SYSTEM_MAP` in `wrangler.jsonc` after retrieving the official system list. It is a JSON object such as `{"megadrive": 1}`; do not guess IDs.
-5. Deploy with `npm run deploy`.
-6. Configure a private Android build without committing the values:
+4. Keep the system map empty for automatic discovery. Add verified overrides only when necessary.
+5. Run `npm run check` and `npm run deploy`. Verify GET /health and expect HTTP 401 on an anonymous metadata POST. Deploy before rolling out Android. Legacy bearer clients will stop working.
 
-```properties
-METADATA_PROXY_URL=https://your-worker.workers.dev
-METADATA_PROXY_TOKEN=the_same_app_token
-```
+## Enrollment for controlled distribution
 
-These properties belong in the local Gradle user configuration or another ignored local file.
-6. Before a public release, replace the shared app token with Play Integrity attestation or another per-installation authorization mechanism.
+Use a random high-entropy APP_TOKEN. The operator needs a secure copy of this secret. Cloudflare does not return its value. Rotate it if it was ever included in an APK. Rotation invalidates all grants.
 
-## Security notes
+1. Open Settings in RetroRental and copy the public installation ID. Verify the requester through a trusted channel.
+2. On a trusted operator machine with APP_TOKEN supplied by a secret manager, run
+   `node grant.mjs '<installation ID>'` from this directory. Return only the output code.
+3. Save the code in Settings. Open a game and refresh its metadata to verify access. Removing the code disables future requests. Reinstalling generates a new identity.
 
-- No real secret belongs in `wrangler.jsonc`, source files or GitHub Actions variables visible in logs.
-- `.dev.vars` is ignored by the repository.
-- ScreenScraper responses are cached to reduce latency and API usage.
-- The built-in rate limiter is deliberately conservative and can be tuned at deployment time.
+The ID is base64(SHA-256(SPKI)). The grant is an HMAC bound to this ID.
+Android signs the route, Unix timestamp and exact JSON bytes using a non-exportable
+RSA key. Only the grant is stored in preferences. Keep device time synchronized.
+A captured request can be repeated within 90 seconds. TLS, IP throttling and the
+metadata cache limit exposure. Grants persist until root rotation. This manual
+flow does not attest app integrity or support individual server-side revocation.
+
+## Device checks still needed
+
+Test on API 26 and a current Android device. Record OS, model and emulator version
+with a sanitized diagnostic report. Verify enrollment, restart, metadata refresh,
+disable, reinstall and rejection of the old code. Confirm emulator launch and
+return preserve the rental and that diagnostic exports contain no enrollment data.

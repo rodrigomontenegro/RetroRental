@@ -113,7 +113,7 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
     private val rentalEngine = RentalEngine()
     private val rentalSettingsStore = RentalSettingsStore(application)
     private val metadataCacheStore = MetadataCacheStore(application)
-    private val metadataProxyClient = MetadataProxyClient()
+    private val metadataProxyClient = MetadataProxyClient(application)
     private val metadataRequestPlanner = MetadataRequestPlanner()
     private val retroAchievementsClient = RetroAchievementsClient()
     private val retroAchievementsCacheStore = RetroAchievementsCacheStore(application)
@@ -594,6 +594,15 @@ class RetroRentalViewModel(application: Application) : AndroidViewModel(applicat
     fun refreshRetroAchievementsActivity() {
         val credentials = retroAchievementsCredentialsStore.load() ?: return
         validateRetroAchievements(credentials, saveOnSuccess = false)
+    }
+
+    suspend fun metadataInstallationId() = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        runCatching { metadataProxyClient.installationId() }.getOrNull()
+    }
+
+    fun configureMetadata(grant: String) {
+        metadataProxyClient.configure(grant)
+        _state.update { it.copy(metadataProviderConfigured = metadataProxyClient.isConfigured) }
     }
 
     fun refreshGameMetadata(gameId: String) {
