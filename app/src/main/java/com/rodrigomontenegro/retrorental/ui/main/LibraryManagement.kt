@@ -351,6 +351,11 @@ fun LibraryManagement(
                                 Text(if (linkedFolders.isEmpty()) "Elegir carpeta" else "Agregar otra carpeta")
                             }
                             val selectedPlayerId = selectedPlayerIds[platform.id]
+                            if (selectedPlayerId != null && (installedEmulators.any { it.id == selectedPlayerId } ||
+                                launchableApps.any { "generic:" + it.packageName == selectedPlayerId })
+                            ) {
+                                com.rodrigomontenegro.retrorental.ui.LaunchEditor(platform.id, selectedPlayerId)
+                            }
                             val selectedPlayerName = installedEmulators
                                 .firstOrNull { it.id == selectedPlayerId }
                                 ?.displayName

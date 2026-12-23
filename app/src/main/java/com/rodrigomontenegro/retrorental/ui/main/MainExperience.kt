@@ -1090,7 +1090,7 @@ private fun SettingsPage(
                 Text("Exportar informe de compatibilidad")
             }
             Text(
-                "Incluye modelo, Android, cantidades y emuladores detectados. " +
+                "Incluye modelo, Android, cantidades, emuladores conocidos y resultado del último intento. " +
                     "No incluye rutas, nombres de ROMs, hashes ni credenciales.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.labelSmall,

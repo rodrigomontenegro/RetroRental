@@ -37,3 +37,5 @@ SVG canvases and platform checklists for the nine systems in the first productio
 ## Legal note
 
 RetroRental does not provide games, BIOS files, emulators, commercial artwork, or platform credentials. Users are responsible for the files and services they configure.
+
+See the [emulator compatibility matrix and device test plan](docs/emulator-compatibility.md).

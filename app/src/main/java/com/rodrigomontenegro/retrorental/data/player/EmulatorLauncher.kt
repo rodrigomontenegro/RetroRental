@@ -1,139 +1,108 @@
 package com.rodrigomontenegro.retrorental.data.player
 
 import android.app.Activity
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Environment
 import android.provider.DocumentsContract
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
-sealed interface EmulatorLaunchResult {
-    data object DirectLaunch : EmulatorLaunchResult
-    data object OpenedWithoutGame : EmulatorLaunchResult
-    data class Failure(val reason: String) : EmulatorLaunchResult
-}
+data class LaunchResult(val status: LaunchStatus, val route: Route? = null)
 
 class EmulatorLauncher(private val context: Context) {
-    fun launch(
+    private val manager = context.packageManager
+
+    suspend fun launch(
         emulator: EmulatorDefinition,
         platformId: String,
         romUri: String?,
-        launchContext: Context = context,
-    ): EmulatorLaunchResult {
-        if (emulator.launchStrategy == LaunchStrategy.RetroArchIntent && romUri != null) {
-            return launchRetroArch(emulator, platformId, Uri.parse(romUri), launchContext)
+        host: Context,
+    ): LaunchResult {
+        val pkg = emulator.packageName
+        val app = runCatching { manager.getApplicationInfo(pkg, 0) }.getOrNull()
+        if (app == null || !app.enabled) return LaunchResult(LaunchStatus.MissingPlayer)
+        val options = LaunchSettings(context, platformId, emulator.id).read()
+        if (!options.valid()) return LaunchResult(LaunchStatus.InvalidSettings)
+        val attempts = emulator.attempts(options)
+        if (romUri == null || attempts.isEmpty()) return openApp(pkg, host)
+
+        val uri = Uri.parse(romUri)
+        val readable = withContext(Dispatchers.IO) {
+            uri.scheme == "content" && !uri.authority.isNullOrBlank() && runCatching {
+                context.contentResolver.openFileDescriptor(uri, "r")?.use { true } == true
+            }.getOrDefault(false)
         }
+        if (!readable) return LaunchResult(LaunchStatus.AccessDenied)
 
-        if (emulator.launchStrategy == LaunchStrategy.ViewContentUri && romUri != null) {
-            val direct = directIntent(emulator, Uri.parse(romUri), launchContext)
-            if (runCatching { launchContext.startActivity(direct) }.isSuccess) {
-                return EmulatorLaunchResult.DirectLaunch
-            }
+        val root = Environment.getExternalStorageDirectory().absolutePath
+        val first = attempts.first()
+        val acceptsPath = first.extra != null || first.route == Route.RetroArch
+        val argument = if (options.usePath && acceptsPath) {
+            val id = if (uri.authority == "com.android.externalstorage.documents") {
+                runCatching { DocumentsContract.getDocumentId(uri) }.getOrNull()
+            } else null
+            id?.let { storagePath(it, root) } ?: return LaunchResult(LaunchStatus.PathUnavailable)
+        } else romUri
 
-            val packageView = Intent(Intent.ACTION_VIEW, Uri.parse(romUri))
-                .setPackage(emulator.packageName)
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                .forLaunchContext(launchContext)
-            if (runCatching { launchContext.startActivity(packageView) }.isSuccess) {
-                return EmulatorLaunchResult.DirectLaunch
-            }
-        }
-
-        val fallback = context.packageManager.getLaunchIntentForPackage(emulator.packageName)
-            ?.forLaunchContext(launchContext)
-            ?: return EmulatorLaunchResult.Failure("La aplicación ya no está disponible")
-
-        return if (runCatching { launchContext.startActivity(fallback) }.isSuccess) {
-            EmulatorLaunchResult.OpenedWithoutGame
-        } else {
-            EmulatorLaunchResult.Failure("Android rechazó el lanzamiento")
-        }
-    }
-
-    private fun launchRetroArch(
-        emulator: EmulatorDefinition,
-        platformId: String,
-        uri: Uri,
-        launchContext: Context,
-    ): EmulatorLaunchResult {
-        val activityName = emulator.activityName
-            ?: return EmulatorLaunchResult.Failure("La plantilla de RetroArch no tiene actividad")
-        val corePath = RetroArchCores.defaultCorePath(emulator.packageName, platformId)
-            ?: return EmulatorLaunchResult.Failure(
-                "Todavía no hay un core predeterminado para esta consola",
-            )
-
-        context.grantUriPermission(
-            emulator.packageName,
-            uri,
-            Intent.FLAG_GRANT_READ_URI_PERMISSION,
-        )
-        val externalFiles = "/storage/emulated/0/Android/data/" +
-            emulator.packageName + "/files"
-        val intent = Intent(Intent.ACTION_MAIN)
-            .setClassName(emulator.packageName, activityName)
-            .putExtra("ROM", retroArchRomArgument(uri))
-            .putExtra("LIBRETRO", corePath)
-            .putExtra("CONFIGFILE", "$externalFiles/retroarch.cfg")
-            .putExtra("DATADIR", "/data/user/0/" + emulator.packageName)
-            .putExtra("SDCARD", Environment.getExternalStorageDirectory().absolutePath)
-            .putExtra("EXTERNAL", externalFiles)
-            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            .forLaunchContext(launchContext)
-
-        return if (runCatching { launchContext.startActivity(intent) }.isSuccess) {
-            EmulatorLaunchResult.DirectLaunch
-        } else {
-            EmulatorLaunchResult.Failure(
-                "RetroArch rechazó el lanzamiento. Comprobá que el core esté instalado.",
-            )
-        }
-    }
-
-    private fun retroArchRomArgument(uri: Uri): String {
-        if (uri.scheme == "file") return uri.path ?: uri.toString()
-        if (uri.authority == "com.android.externalstorage.documents") {
-            val documentId = runCatching {
-                DocumentsContract.getDocumentId(uri)
-            }.getOrNull()
-            if (documentId != null) {
-                val volume = documentId.substringBefore(':')
-                val relativePath = documentId.substringAfter(':', missingDelimiterValue = "")
-                val root = if (volume.equals("primary", ignoreCase = true)) {
-                    Environment.getExternalStorageDirectory().absolutePath
-                } else {
-                    "/storage/$volume"
+        var denied = false
+        for (attempt in attempts) {
+            val intent = Intent().setPackage(pkg).apply {
+                attempt.activity?.let { setClassName(pkg, it) }
+                clipData = ClipData.newRawUri("ROM", uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                action = when (attempt.route) {
+                    Route.Yuzu -> "android.nfc.action.TECH_DISCOVERED"
+                    Route.MainExtra, Route.RetroArch -> Intent.ACTION_MAIN
+                    else -> Intent.ACTION_VIEW
                 }
-                return if (relativePath.isBlank()) root else "$root/$relativePath"
+                if (attempt.extra != null) {
+                    putExtra(attempt.extra, argument)
+                } else if (attempt.route == Route.RetroArch) {
+                    val core = options.corePath(pkg, platformId, app.dataDir)
+                        ?: return LaunchResult(LaunchStatus.MissingCore, Route.RetroArch)
+                    val external = "$root/Android/data/$pkg/files"
+                    putExtra("ROM", argument)
+                    putExtra("LIBRETRO", core)
+                    putExtra("CONFIGFILE", options.config.ifEmpty { "$external/retroarch.cfg" })
+                    putExtra("DATADIR", app.dataDir)
+                    putExtra("SDCARD", root)
+                    putExtra("EXTERNAL", external)
+                } else {
+                    setDataAndType(uri, attempt.mime)
+                }
+            }
+            try {
+                if (start(intent, host, pkg)) return LaunchResult(LaunchStatus.Requested, attempt.route)
+            } catch (_: SecurityException) {
+                denied = true
+            } catch (_: RuntimeException) {
+                // An activity may disappear between resolution and dispatch.
             }
         }
-        return uri.toString()
+        return if (denied) LaunchResult(LaunchStatus.AccessDenied, first.route)
+        else openApp(pkg, host).copy(route = first.route)
     }
 
-    private fun directIntent(
-        emulator: EmulatorDefinition,
-        uri: Uri,
-        launchContext: Context,
-    ): Intent {
-        context.grantUriPermission(
-            emulator.packageName,
-            uri,
-            Intent.FLAG_GRANT_READ_URI_PERMISSION,
-        )
-        return Intent(Intent.ACTION_VIEW, uri)
-            .apply {
-                emulator.activityName?.let {
-                    setClassName(emulator.packageName, it)
-                } ?: setPackage(emulator.packageName)
-            }
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            .forLaunchContext(launchContext)
+    private fun start(intent: Intent, host: Context, pkg: String): Boolean {
+        if (host is Activity && (host.isFinishing || host.isDestroyed)) return false
+        val target = manager.resolveActivity(intent, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)
+            ?.activityInfo ?: return false
+        if (!target.enabled || !target.exported || target.packageName != pkg) return false
+        if (host !is Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        host.startActivity(intent)
+        return true
     }
 
-    private fun Intent.forLaunchContext(launchContext: Context): Intent = apply {
-        if (launchContext !is Activity) {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
+    private fun openApp(pkg: String, host: Context): LaunchResult {
+        val opened = runCatching {
+            val intent = manager.getLaunchIntentForPackage(pkg)
+                ?: manager.getLeanbackLaunchIntentForPackage(pkg) ?: return@runCatching false
+            intent.flags = 0
+            start(intent, host, pkg)
+        }.getOrDefault(false)
+        return LaunchResult(if (opened) LaunchStatus.AppOnly else LaunchStatus.Rejected)
     }
 }

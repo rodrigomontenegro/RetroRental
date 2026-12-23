@@ -2,7 +2,6 @@ package com.rodrigomontenegro.retrorental.data.library
 
 import android.content.Context
 import android.net.Uri
-import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
 import com.rodrigomontenegro.retrorental.domain.InitialPlatforms
 import com.rodrigomontenegro.retrorental.domain.PlatformDefinition
@@ -30,7 +29,7 @@ class RomFolderAutoDetector(private val context: Context) {
             val folderUri = if (folder.uri == root.uri) {
                 rootUri
             } else {
-                buildChildTreeUri(folder.uri) ?: rootUri
+                folder.uri
             }
             detected.getOrPut(platform.id, ::mutableSetOf) += folderUri.toString()
         }
@@ -108,14 +107,6 @@ class RomFolderAutoDetector(private val context: Context) {
         add(platform.displayName.substringBefore('/').normalizedKey())
         commonAliases[platform.id].orEmpty().forEach { add(it.normalizedKey()) }
     }
-
-    private fun buildChildTreeUri(documentUri: Uri): Uri? = runCatching {
-        val authority = documentUri.authority ?: return null
-        DocumentsContract.buildTreeDocumentUri(
-            authority,
-            DocumentsContract.getDocumentId(documentUri),
-        )
-    }.getOrNull()
 
     private fun String.normalizedKey(): String = Normalizer
         .normalize(lowercase(), Normalizer.Form.NFD)

@@ -676,7 +676,7 @@ private fun EmulatorsPage(
                 fontWeight = FontWeight.Bold,
             )
             Text(
-                text = "Detectamos plantillas conocidas, pero también podés elegir cualquier aplicación instalada. La prueba confirma si acepta la ROM directamente.",
+                text = "Detectamos plantillas conocidas, pero también podés elegir cualquier aplicación instalada. Al volver de la prueba, indicá si arrancó el juego.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 6.dp, bottom = 10.dp),
             )
@@ -718,7 +718,7 @@ private fun EmulatorsPage(
                                     if (emulator.launchStrategy.name == "OpenApplication") {
                                         "Requiere configurar el core para lanzamiento directo"
                                     } else {
-                                        "Plantilla de lanzamiento directo"
+                                        "Plantilla disponible para probar"
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -741,6 +741,9 @@ private fun EmulatorsPage(
                         }
                     }
 
+                    if (selectedId != null && (selectedGeneric != null || compatible.any { it.id == selectedId })) {
+                        com.rodrigomontenegro.retrorental.ui.LaunchEditor(platform.id, selectedId)
+                    }
                     Box {
                         OutlinedButton(
                             onClick = { expandedPlatformId = platform.id },
