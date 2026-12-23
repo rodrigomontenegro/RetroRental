@@ -28,7 +28,11 @@ The functional MVP now covers onboarding, multiple ROM folders, incremental impo
 
 The first permanently signed Android release is published. Remaining release gates are verified platform-accurate physical asset sources and broader device testing.
 
-See [docs/product-spec.md](docs/product-spec.md) once the initial project foundation is merged.
+See [docs/product-spec.md](docs/product-spec.md) for the product roadmap.
+
+Illustrators can start from the editable
+[physical asset template kit](assets/physical-templates/v1/README.md), which includes
+SVG canvases and platform checklists for the nine systems in the first production wave.
 
 ## Legal note
 

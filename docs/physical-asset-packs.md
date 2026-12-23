@@ -42,8 +42,11 @@ Theme and asset packages remain declarative: they cannot contain executable code
   "license": "SPDX-or-plain-license-name",
   "attribution": "Author and source",
   "assets": {
-    "console": "console-front.webp",
+    "console": "console-three-quarter.webp",
+    "consoleFront": "console-front.webp",
+    "consoleThreeQuarter": "console-three-quarter.webp",
     "controller": null,
+    "controllerFront": null,
     "mediumFront": "cartridge-front.webp",
     "mediumBack": "cartridge-back.webp",
     "caseClosed": "box-front.webp",
@@ -65,3 +68,12 @@ After that, production follows the complete platform registry rather than a hard
 RetroRental will use commissioned or otherwise original, reference-accurate 2D artwork with explicit redistribution rights. Imported community packs remain supported and labeled, but built-in assets require project review. The production acceptance criteria are defined in `asset-production-brief.md`.
 
 Until a reviewed original pack exists, the app deliberately uses cover art and text instead of lookalikes.
+
+
+## Editable production templates
+
+Versioned SVG canvases and first-wave platform checklists live in
+[`assets/physical-templates/v1`](../assets/physical-templates/v1/README.md).
+The kit fixes canvas sizes, safe areas, alignment axes, layer names, export filenames,
+reference records, and manifest fields without pretending that a generic placeholder is
+an accurate product silhouette. Final artwork must replace every construction placeholder.

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg xmlns="http://www.w3.org/2000/svg"
+     xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+     width="3600" height="2400" viewBox="0 0 3600 2400"
+     data-template-version="1" data-template="case-open">
+  <title>Plastic/jewel case — open interior</title>
+  <desc>RetroRental editable production template. Guides are not final artwork.</desc>
+  <g inkscape:groupmode="layer" inkscape:label="01 ARTWORK — DRAW HERE" id="artwork" />
+  <g inkscape:groupmode="layer" inkscape:label="02 OPTIONAL SHADOW" id="shadow" />
+  <g inkscape:groupmode="layer" inkscape:label="90 CONSTRUCTION PLACEHOLDER — REPLACE" id="placeholder"
+     fill="#5b8cff" fill-opacity="0.06" stroke="#5b8cff" stroke-width="8" stroke-dasharray="24 18">
+    <rect x="324" y="216" width="1424.34" height="1968" rx="36"/><rect x="1851.66" y="216" width="1424.34" height="1968" rx="36"/><line x1="1800" y1="216" x2="1800" y2="2184"/>
+  </g>
+  <g inkscape:groupmode="layer" inkscape:label="99 GUIDES — HIDE BEFORE EXPORT" id="guides"
+     fill="none" stroke="#00a8a8" stroke-width="5">
+    <rect x="324" y="216" width="2952" height="1968" stroke-dasharray="22 14"/>
+    <line x1="1800" y1="0" x2="1800" y2="2400" stroke="#d81b60" stroke-dasharray="18 16"/>
+    <line x1="0" y1="1200" x2="3600" y2="1200" stroke="#d81b60" stroke-dasharray="18 16"/>
+    <path d="M 302,216 H 346 M 324,194 V 238
+             M 3254,216 H 3298 M 3276,194 V 238
+             M 302,2184 H 346 M 324,2162 V 2206
+             M 3254,2184 H 3298 M 3276,2162 V 2206"/>
+  </g>
+  <g inkscape:groupmode="layer" inkscape:label="98 NOTES — HIDE BEFORE EXPORT" id="notes"
+     font-family="sans-serif" font-size="51" fill="#263238">
+    <rect x="24" y="24" width="3552" height="183.6" rx="18" fill="#ffffff" fill-opacity="0.92" stroke="#263238" stroke-width="3"/>
+    <text x="48" y="84.15" font-weight="700">Plastic/jewel case — open interior · 3600 × 2400 px</text>
+    <text x="48" y="140.25">Safe area 2952 × 1968 px · transparent background · preserve real proportions</text>
+    <text x="48" y="2352" fill="#d81b60">Replace the placeholder. Record real W/H/D in the reference sheet. Hide layers 90, 98 and 99 before export.</text>
+  </g>
+</svg>

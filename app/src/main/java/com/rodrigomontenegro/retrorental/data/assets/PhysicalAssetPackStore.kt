@@ -193,7 +193,10 @@ class PhysicalAssetPackStore(private val context: Context) {
         val ALLOWED_STATUSES = setOf("community-unverified", "verified")
         val ASSET_KEYS = setOf(
             "console",
+            "consoleFront",
+            "consoleThreeQuarter",
             "controller",
+            "controllerFront",
             "mediumFront",
             "mediumBack",
             "caseClosed",

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg xmlns="http://www.w3.org/2000/svg"
+     xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+     width="3200" height="2400" viewBox="0 0 3200 2400"
+     data-template-version="1" data-template="reference-sheet">
+  <title>Reference and measurement sheet</title>
+  <desc>RetroRental editable production template. Guides are not final artwork.</desc>
+  <g inkscape:groupmode="layer" inkscape:label="01 ARTWORK — DRAW HERE" id="artwork" />
+  <g inkscape:groupmode="layer" inkscape:label="02 OPTIONAL SHADOW" id="shadow" />
+  <g inkscape:groupmode="layer" inkscape:label="90 CONSTRUCTION PLACEHOLDER — REPLACE" id="placeholder"
+     fill="#5b8cff" fill-opacity="0.06" stroke="#5b8cff" stroke-width="8" stroke-dasharray="24 18">
+    <rect x="306" y="216" width="838.667" height="1141.44" rx="28"/><rect x="1180.67" y="216" width="838.667" height="1141.44" rx="28"/><rect x="2055.33" y="216" width="838.667" height="1141.44" rx="28"/><rect x="288" y="1475.52" width="2624" height="708.48" rx="28"/>
+  </g>
+  <g inkscape:groupmode="layer" inkscape:label="99 GUIDES — HIDE BEFORE EXPORT" id="guides"
+     fill="none" stroke="#00a8a8" stroke-width="5">
+    <rect x="288" y="216" width="2624" height="1968" stroke-dasharray="22 14"/>
+    <line x1="1600" y1="0" x2="1600" y2="2400" stroke="#d81b60" stroke-dasharray="18 16"/>
+    <line x1="0" y1="1200" x2="3200" y2="1200" stroke="#d81b60" stroke-dasharray="18 16"/>
+    <path d="M 266,216 H 310 M 288,194 V 238
+             M 2890,216 H 2934 M 2912,194 V 238
+             M 266,2184 H 310 M 288,2162 V 2206
+             M 2890,2184 H 2934 M 2912,2162 V 2206"/>
+  </g>
+  <g inkscape:groupmode="layer" inkscape:label="98 NOTES — HIDE BEFORE EXPORT" id="notes"
+     font-family="sans-serif" font-size="46" fill="#263238">
+    <rect x="24" y="24" width="3152" height="165.6" rx="18" fill="#ffffff" fill-opacity="0.92" stroke="#263238" stroke-width="3"/>
+    <text x="48" y="75.9" font-weight="700">Reference and measurement sheet · 3200 × 2400 px</text>
+    <text x="48" y="126.5">Safe area 2624 × 1968 px · transparent background · preserve real proportions</text>
+    <text x="48" y="2352" fill="#d81b60">Replace the placeholder. Record real W/H/D in the reference sheet. Hide layers 90, 98 and 99 before export.</text>
+  </g>
+</svg>
