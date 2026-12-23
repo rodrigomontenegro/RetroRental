@@ -1,3 +1,5 @@
+import { authorized } from "./auth.ts";
+
 interface Env {
   SCREENSCRAPER_DEV_ID: string;
   SCREENSCRAPER_DEV_PASSWORD: string;
@@ -42,20 +44,34 @@ export default {
       return json({ error: "Not found" }, 404);
     }
 
-    const token = request.headers.get("Authorization");
-    if (token !== "Bearer " + env.APP_TOKEN) {
-      return json({ error: "Unauthorized" }, 401);
-    }
-
     const clientKey = request.headers.get("CF-Connecting-IP") ?? "unknown";
     const rateLimit = await env.RATE_LIMITER.limit({ key: clientKey });
     if (!rateLimit.success) {
       return json({ error: "Too many requests" }, 429);
     }
 
+    if (!request.headers.has("Authorization")) return json({ error: "Unauthorized" }, 401);
+    const reader = request.body?.getReader();
+    const bytes = new Uint8Array(8192);
+    let size = 0;
+    while (reader) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      if (size + chunk.value.length > bytes.length) {
+        await reader.cancel();
+        return json({ error: "Request too large" }, 413);
+      }
+      bytes.set(chunk.value, size);
+      size += chunk.value.length;
+    }
+    const body = new TextDecoder().decode(bytes.subarray(0, size));
+    if (!await authorized(request, env.APP_TOKEN, body)) {
+      return json({ error: "Unauthorized" }, 401);
+    }
+
     let input: MetadataRequest;
     try {
-      input = validate(await request.json());
+      input = validate(JSON.parse(body));
     } catch (error) {
       return json({ error: messageOf(error) }, 400);
     }
@@ -73,7 +89,7 @@ export default {
       await defaultCache.put(cacheKey, response.clone());
       return response;
     } catch (error) {
-      return json({ error: messageOf(error) }, 502);
+      return json({ error: "ScreenScraper unavailable or game not found" }, 502);
     }
   },
 } satisfies ExportedHandler<Env>;
@@ -132,7 +148,7 @@ async function fetchScreenScraper(
 
   const response = await fetch(
     "https://api.screenscraper.fr/api2/jeuInfos.php?" + params.toString(),
-    { headers: { Accept: "application/json" } },
+    { redirect: "error", headers: { Accept: "application/json" } },
   );
   const body = await response.text();
   if (!response.ok) {
@@ -202,7 +218,7 @@ async function fetchOfficialSystems(env: Env): Promise<Record<string, unknown>[]
   }
   const response = await fetch(
     "https://api.screenscraper.fr/api2/systemesListe.php?" + params.toString(),
-    { headers: { Accept: "application/json" } },
+    { redirect: "error", headers: { Accept: "application/json" } },
   );
   if (!response.ok) throw new Error("ScreenScraper systems HTTP " + response.status);
   const body = await response.text();
@@ -327,10 +343,19 @@ function findGame(payload: Record<string, unknown>): Record<string, unknown> | n
 }
 
 function localizedValue(value: unknown): string | null {
+  if (Array.isArray(value)) {
+    const entries = value.map(objectValue);
+    for (const language of ["es", "us", "eu", "en", "fr", "jp"]) {
+      const match = entries.find(item => (item?.langue ?? item?.region) === language);
+      const text = stringValue(match?.text);
+      if (text) return text;
+    }
+    return entries.map(item => stringValue(item?.text)).find(Boolean) ?? null;
+  }
   if (typeof value === "string") return value || null;
   if (!value || typeof value !== "object") return null;
   const object = value as Record<string, unknown>;
-  for (const key of ["nom_us", "nom_eu", "nom_en", "nom_fr", "nom_jp", "text_us", "text_en", "text_fr"]) {
+  for (const key of ["text", "nom_us", "nom_eu", "nom_en", "nom_fr", "nom_jp", "text_us", "text_en", "text_fr"]) {
     const found = stringValue(object[key]);
     if (found) return found;
   }
@@ -371,7 +396,11 @@ function mediaUrl(value: unknown): string | null {
     const type = stringValue(item.type)?.toLowerCase() ?? "";
     return type.includes("box") || type.includes("wheel") || type.includes("mixrbv");
   }) ?? media[0];
-  return stringValue(preferred?.url);
+  const raw = stringValue(preferred?.url);
+  if (!raw || !URL.canParse(raw)) return null;
+  const url = new URL(raw);
+  if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash) return null;
+  return url.href;
 }
 
 async function metadataCacheKey(input: MetadataRequest): Promise<Request> {
@@ -380,7 +409,7 @@ async function metadataCacheKey(input: MetadataRequest): Promise<Request> {
   const key = Array.from(new Uint8Array(digest))
     .map((byte) => byte.toString(16).padStart(2, "0"))
     .join("");
-  return new Request("https://cache.retrorental.invalid/metadata/" + key);
+  return new Request("https://cache.retrorental.invalid/metadata-v2/" + key);
 }
 
 function cacheSeconds(env: Env): number {

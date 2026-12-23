@@ -55,4 +55,4 @@ npx wrangler secret put APP_TOKEN
 npm run deploy
 ```
 
-Then verify `GET /health` and build the Android app with private `METADATA_PROXY_URL` and `METADATA_PROXY_TOKEN` Gradle properties.
+Follow the [Worker deployment and enrollment guide](../backend/metadata-proxy/README.md). Keep all three secrets outside Android builds.

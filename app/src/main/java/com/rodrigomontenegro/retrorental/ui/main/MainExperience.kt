@@ -111,6 +111,8 @@ fun MainExperience(
     onSetReplayEnabled: (String, Boolean) -> Unit,
     onRescan: () -> Unit,
     onStartStoreVisit: () -> Unit,
+    installationId: suspend () -> String?,
+    configureMetadata: (String) -> Unit,
     onUpdateSettings: (RentalSettings) -> Unit,
     onResolveConflict: (String, RomResolution) -> Unit,
     onTogglePlatform: (String) -> Unit,
@@ -305,6 +307,9 @@ fun MainExperience(
                     appUpdate = appUpdate,
                     themes = themes,
                     selectedTheme = selectedTheme,
+                    installationId = installationId,
+                    configureMetadata = configureMetadata,
+                    metadataConfigured = metadataProviderConfigured,
                     onUpdate = onUpdateSettings,
                     onConnectRetroAchievements = onConnectRetroAchievements,
                     onDisconnectRetroAchievements = onDisconnectRetroAchievements,
@@ -977,6 +982,7 @@ private fun SectionButton(
 
 @Composable
 private fun SettingsPage(
+    metadataConfigured: Boolean,
     settings: RentalSettings,
     selectedPlatformIds: Set<String>,
     retroAchievements: RetroAchievementsUiState,
@@ -984,6 +990,8 @@ private fun SettingsPage(
     appUpdate: AppUpdateInfo,
     themes: List<ThemeDefinition>,
     selectedTheme: ThemeDefinition,
+    installationId: suspend () -> String?,
+    configureMetadata: (String) -> Unit,
     onUpdate: (RentalSettings) -> Unit,
     onConnectRetroAchievements: (String, String) -> Unit,
     onDisconnectRetroAchievements: () -> Unit,
@@ -1031,6 +1039,31 @@ private fun SettingsPage(
         modifier = Modifier.padding(top = 16.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
+        item {
+            var grant by remember { mutableStateOf("") }
+            var id by remember { mutableStateOf("Generando identificador…") }
+            androidx.compose.runtime.LaunchedEffect(Unit) {
+                id = installationId() ?: "No se pudo acceder a Android Keystore"
+            }
+            Column {
+                Text("ScreenScraper", style = MaterialTheme.typography.titleMedium)
+                Text("Compartí este identificador con el administrador para obtener acceso. Al activar, se enviarán nombre, tamaño, plataforma y SHA-1 de los juegos consultados.")
+                androidx.compose.foundation.text.selection.SelectionContainer { Text(id) }
+                OutlinedTextField(
+                    value = grant,
+                    onValueChange = { grant = it.trim() },
+                    label = { Text("Código de autorización") },
+                    singleLine = true,
+                )
+                TextButton(
+                    enabled = grant.matches(Regex("[A-Za-z0-9+/]{43}=")),
+                    onClick = { configureMetadata(grant); grant = "" },
+                ) { Text("Guardar y verificar al consultar una ficha") }
+                if (metadataConfigured) {
+                    TextButton(onClick = { configureMetadata("") }) { Text("Desactivar ScreenScraper") }
+                }
+            }
+        }
         item {
             Text(
                 "Actualizaciones",
